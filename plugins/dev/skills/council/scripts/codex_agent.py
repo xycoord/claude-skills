@@ -57,6 +57,7 @@ import time
 from pathlib import Path
 
 LIMIT_RE = re.compile(r"usage limit|rate limit|too many requests|\b429\b|quota", re.I)
+LOWER_TIER_RE = re.compile(r"(^|[-_.])(lunar|mini|nano)([-_.]|$)", re.I)
 WINDOW_NAMES = {300: "five_hour", 10080: "weekly"}
 OUTPUTS = ("reply.md", "reply.rejected.md", "events.jsonl", "meta.json")
 
@@ -118,6 +119,9 @@ def main() -> int:
     parser.add_argument("--timeout", type=int, default=900, help="seconds before giving up")
     parser.add_argument("images", nargs="*", type=Path)
     args = parser.parse_args()
+    if LOWER_TIER_RE.search(args.model):
+        return fail(2, f"{args.model} is below the council's bar (use Sol or Astra tier; "
+                       "skip GPT when only Lunar is available)")
     # Codex starts in another folder, so a relative path would resolve there:
     # the reply was written nowhere and the verdict lost.
     args.prompt = args.prompt.resolve()

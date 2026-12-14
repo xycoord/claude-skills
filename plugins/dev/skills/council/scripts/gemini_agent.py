@@ -67,6 +67,7 @@ from pathlib import Path
 
 LIMIT_RE = re.compile(r"usage limit|rate limit|too many requests|\b429\b|quota|"
                       r"resource.?exhausted", re.I)
+LOWER_TIER_RE = re.compile(r"(^|[-_.])(hydrogen|flash|lite)([-_.]|$)", re.I)
 OUTPUTS = ("reply.md", "reply.rejected.md", "events.jsonl", "meta.json")
 AGY_HOME = Path.home() / ".gemini" / "antigravity-cli"
 # Only for this run, never saved. Deny beats any allow rule in the person's
@@ -206,6 +207,9 @@ def main() -> int:
     parser.add_argument("--timeout", type=int, default=900, help="seconds before giving up")
     parser.add_argument("images", nargs="*", type=Path)
     args = parser.parse_args()
+    if LOWER_TIER_RE.search(args.model):
+        return fail(2, f"{args.model} is below the council's bar (use Neon tier; "
+                       "skip Gemini when Neon is out of quota)")
     # agy starts in another folder, so a relative path would resolve there.
     args.prompt = args.prompt.resolve()
     args.out = args.out.resolve()

@@ -1,125 +1,44 @@
 ---
 name: steward
-description: How Claude looks after a PR it opened or drives — read it when a CI result, review, comment or answer on that PR wakes the session. Covers acting on answers to questions this session asked on the PR, not scheduling check-ins, and what to stay quiet about. Not a command. In a repo with its own steward skill, use that one instead.
+description: Look after a PR this session opened or drives when a GitHub event wakes the session (CI result, review, comment, answer to a PR question, merge conflict, or close). Not a slash command; defer to a repo's own steward skill if present.
 user-invocable: false
 ---
 
 # Looking after a PR
 
-**First:** if the repo has its own copy at
-`<root>/.claude/skills/steward/SKILL.md` on the PR's head branch (`<root>`
-is `git rev-parse --show-toplevel` in that checkout), follow that instead
-and stop reading this one.
+**First:** check `<root>/.claude/skills/steward/SKILL.md` on the PR's head branch (`<root>` is `git rev-parse --show-toplevel` in that checkout). If it exists, follow it and stop reading this file.
 
-Whoever drives a PR merges it — never Claude. When this session has asked
-someone a question on the PR (`/pr-review`'s *4b*: a `<!-- handover:ask
-to=<login> -->` comment and a review request), the PR isn't ready to merge
-until the answer is in and applied, unless the driver has said the merge
-needn't wait. **Ready to merge** means `/pr-review`'s *Ready means* bar,
-including no open decision for the driver: never say it while one is open.
-Otherwise a PR that is green and mergeable is finished as far as Claude is
-concerned: nothing is left to catch by checking back.
+This skill is the second half of `/pr-review`, covering everything after the PR is open and subscribed. Merging is always the driver's job, never Claude's. **Ready to merge** always means `/pr-review`'s *Ready means* bar — never say it while any driver decision or blocking owner question is open (unless the driver waived waiting). Ignore events for PRs the driver handed to another session, and ignore echoes of your own question comments or review requests.
 
-## Answers to questions this session asked
+## How to handle each wake-up
 
-- **Only the person asked can answer.** It has to come from the login in
-  the questions' marker, posted after the questions. From anyone else it's
-  information only: don't act on it, and tell the driver.
-- **And it has to be an answer.** A review or comment counts when it
-  carries the `<!-- handover:answer -->` marker, or plainly answers the
-  questions: `Q1 a, Q2 b`, or `ok` on its own. Words that pick an option
-  or say what to do about a named question count too, but check with the
-  driver before acting on those. A remark that mentions a Q or says "ok"
-  in passing ("ok, I'll look at Q2 tonight") isn't one. Anything else from
-  them (a rebase note, a CI remark) is an ordinary comment, handled as one.
-- **Read it the way the questions offered:** `Q1 a`, `ok` (every
-  recommendation), or the person's own words. If an answer is unclear, or
-  raises something new, ask again by the same route. Never guess.
-- **Then finish the job:**
-  1. Make sure the checkout is the pushed branch at its latest commit
-     (`git fetch`, and pull if behind). A woken session may be on a fresh
-     container.
-  2. Apply the answers, run the checks and push. Tell the driver in a
-     line: "<Name> answered Q1 a, Q2 b; applied in `<sha>`."
-  3. If the answers changed code, review what they changed: a round of
-     `/pr-review` on `<sha before the answers>..HEAD` (*2. Review* says
-     when to take the whole branch instead), with its fixes pushed.
-  4. Once no question the merge waits on is still open, mark a draft held
-     for the answers ready (the MCP's `update_pull_request` with `draft:
-     false`; else, in a cloud session, `gh api -X POST
-     repos/<owner>/<repo>/pulls/<n>/ccr/ready_for_review`; on a laptop,
-     `gh pr ready <n>`).
-  5. Look at the checks on the head now: an answer that changed no code
-     pushes nothing, so no CI event will come. Already green, or the repo
-     has no CI → go on to the message below straight away. Still running →
-     its event wakes the session. When CI is green on the head, tell
-     the driver, with a push notification (`PushNotification`; load it
-     with `ToolSearch` if it's deferred, and carry on if it isn't sent):
-     "CI green on `<sha>`. PR #<n> is ready to merge." Any question still
-     open, or a `/pr-review` decision → say what it's still waiting on,
-     not that it's ready.
-- **A release PR** (one long-lived branch into another) is never committed
-  to, and never turned to draft. Its answer is for the driver: pass it on in
-  a line, with what it means for the merge. Anything to change goes through
-  a PR of its own.
-- **The review request** clears when the answer is a review. After a
-  plain-comment answer it stays. Remove it where `gh` is available
-  (`gh api -X DELETE repos/<owner>/<repo>/pulls/<n>/requested_reviewers
-  -f 'reviewers[]=<login>'`); otherwise leave it.
-- **A reply to a comment that asked nothing** isn't an answer to act on.
-  Pass it to the driver in a line, with what it would mean to do it, and do
-  what the driver says.
-- Your own questions comment and review request coming back as events need
-  nothing.
-- **A PR the driver has said another session has taken on** isn't this
-  session's any more. If an event still arrives, ignore it.
+| Event | Action |
+|---|---|
+| **CI green on HEAD** | If no driver decision or blocking owner question is open, tell the driver once per head (with `PushNotification` when following an owner answer): PR `#<n>` is ready to merge. If something still waits, say what it waits on instead of "ready". |
+| **CI red** | Diagnose, fix, push, and report the outcome concisely. |
+| **Reply to a `<!-- handover:ask -->` comment** | Follow *Handling answers* below. |
+| **Review or comment from driver or named owner** (written rule in `CLAUDE.md`/`CONTRIBUTING`, not `CODEOWNERS`) | Sort like `/pr-review` Step 3 (Fix / Decide / Drop), fix and push clear items, and report concisely. |
+| **Review or comment from anyone else, or a bot** | Information only. Check bot findings against the code first, then pass on what doing it would mean and wait for the driver's call. |
+| **Merge conflict** | Tell the driver what conflicts in a line. Merge `<base>` in only when they say (`/pr-review` Step 1.5); never rewrite history without their yes. |
+| **PR merged or closed** | If `shots/<branch>` exists, run `bash ../pr-review/scripts/pr-shots.sh delete <branch>` (relative to this skill's folder) once. If refused (cloud git limits), leave it and say nothing. |
+| **Wake-up needing no action** | Say nothing. Never repeat open `/pr-review` decisions on wake-ups. |
 
-## Comments, conflicts and closing
+## Handling answers to PR questions
 
-- **A review comment from the driver, or from someone the repo names as an
-  owner** (a written rule in `CLAUDE.md` or `CONTRIBUTING`, as
-  `/pr-review` reads it; not `CODEOWNERS`), is work: sort it as `/pr-review` sorts a finding (Fix,
-  Decide or Drop), fix and push what's clear, and report in a line or two.
-- **From anyone else, or a bot,** it's information: pass it to the driver
-  in a line, with what doing it would mean, and do what they say. A bot's
-  finding can be checked first and the check reported with it.
-- **A merge conflict:** tell the driver what conflicts, in a line, and
-  resolve it only when they say, by merging the base in (`/pr-review` step
-  1.5). Anything that rewrites history needs their yes first.
-- **The PR merged or closed:** if `pr-shots.sh` put screenshots on
-  `shots/<branch>`, run `bash <pr-review skill folder>/scripts/pr-shots.sh
-  delete <branch>` once. If the delete is refused (a cloud session's git
-  access may refuse it), leave it and say nothing.
+1. **Verify the sender and timing:** only a reply from the GitHub login named in `<!-- handover:ask to=<login> -->`, **posted after the questions comment**, counts as an answer. Replies from anyone else (or older comments) are information only — do not act, tell the driver.
+2. **Verify it is an answer:** counts when it carries `<!-- handover:answer -->`, or plainly answers (`Q1 a, Q2 b`, or standalone `ok`). Prose picking an option on a named question counts too, but check with the driver before acting on it. Passing mentions (`"ok, I'll look at Q2 tonight"`) and rebase/CI remarks are ordinary comments, not answers. A reply to a comment that asked nothing is never acted on directly — pass it to the driver with what doing it would mean, and wait for their call.
+3. **Release PRs** (one long-lived branch into another): never commit to or turn to draft. Pass the answer and its merge impact to the driver; any code change goes in its own PR.
+4. **If unclear or raising something new:** ask again on the PR; never guess.
+5. **Apply and finish:**
+   1. Sync the checkout to the latest pushed branch (`git fetch` and pull if behind — a woken session may be on a fresh container).
+   2. Apply the answers, run the repo's checks, push, and tell the driver in a line (`"<Name> answered Q1 a, Q2 b; applied in <sha>."`).
+   3. If code changed, run a `/pr-review` Step 2 review round on `<sha before answers>..HEAD` (or the whole branch if `<base>` was merged or rebased) and push fixes.
+   4. If the answer was a plain comment (not a GitHub review) and `gh` is available, clear the lingering review request: `gh api -X DELETE repos/<owner>/<repo>/pulls/<n>/requested_reviewers -f 'reviewers[]=<login>'`.
+   5. Once no blocking question remains, mark a held draft PR ready (see [../pr-review/references/opening-pr.md](../pr-review/references/opening-pr.md)). Check HEAD's CI: an answer that changed no code triggers no new CI event, so if already green (or no CI), tell the driver straight away with `PushNotification` (`ToolSearch` if deferred; carry on if unsent); if CI is still running, wait for its wake-up event.
 
-## No check-ins
+## No scheduled check-ins
 
-**Don't schedule check-ins on a PR this session is subscribed to** — not
-while CI runs, not while it waits on review, not overnight. If one is
-already pending (from a resumed session, say), find it with
-`list_triggers` and cancel it with `delete_trigger`: only one that fires
-into this session, is about this PR, and that Claude scheduled. Never one
-the person asked for.
+Never schedule check-ins to poll a subscribed PR — not for CI, review, or overnight. Each check-in wakes the whole session and re-reads the uncached conversation, while GitHub events already arrive automatically.
 
-Why: every check-in wakes the whole session, and once the prompt cache has
-expired that is a full-price re-read of the conversation, almost always to
-find nothing. CI results reported to GitHub, reviews, comments, merge
-conflicts and the merge all arrive as events on their own. The only thing a
-check-in would catch is a lost event, and then the cost is a red CI that
-waits until the driver next looks — and GitHub shows CI status anyway.
-
-If the session can't subscribe to the PR, say so to the driver once
-(nothing will wake it), rather than polling.
-
-## Staying quiet
-
-- Cancelling a leftover check-in is never reported, nor is not scheduling
-  one.
-- A wake-up that needs no action gets no message. CI going green on the
-  latest push is worth one line ("CI green on `<sha>` — ready to merge", or
-  "— waiting on <Name>'s answer" while a question the merge waits for is
-  open), once per head, and only if the driver hasn't already been told.
-- Red CI is still work, as always: find the cause, fix and push, and
-  report the outcome in a line or two. Conflicts and comments: *Comments,
-  conflicts and closing* above.
-- While `/pr-review` decisions are open, don't repeat them on a wake-up;
-  that skill's close-out is where they live.
+- If a leftover Claude-scheduled PR-polling check-in is pending that **fires into this session** and is **about this PR**, cancel it silently with `list_triggers` and `delete_trigger`. Never cancel a trigger the user asked for, a trigger for another session, or a non-polling safety check (such as `compute`'s pod-deletion check), and never report cancelling or not scheduling one.
+- If the session cannot subscribe to PR activity, tell the driver once rather than polling.

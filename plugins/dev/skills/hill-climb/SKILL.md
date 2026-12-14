@@ -1,137 +1,49 @@
 ---
 name: hill-climb
-description: Improve something round by round against a fixed measure until it reaches a target — a judged one (a /council scoring screenshots of a page) or an objective one (load time, bundle size, query time). One hill or several at once (three pages). Use when someone asks for a hill climb, to get a page or area to a target score, or to drive a number down or up over several rounds.
+description: Improve something round by round against a fixed measure until it hits a target — either judged by a /council (UI, shaders, visuals, copy) or objective (latency, bundle size, query time). Use when asked to hill-climb, reach a target score, or drive a metric to a goal.
 argument-hint: "[what to climb] [measure] [target]"
 ---
 
-# /hill-climb — change, measure, repeat
+# /hill-climb
 
-The measure never moves while the thing improves: the same capture or
-command, the same data, the same scoring prompt, every round. Then a move in
-the number is the thing moving. Everything else is yours to judge.
+**Core rule: freeze the measure, inspect every change against the real artifact, and never build on a regression.** When the capture or command, data, and scoring stay fixed, a move past noise is real progress. Correctness and simplicity outrank the number: revert a win that breaks behaviour, and keep a simplification that holds the number.
 
-## Agree with the person first
+## Pick the mode first
 
-In one short message:
+Read the matching mode guide before starting:
+- **Judged climb** (`/council` scoring screenshots, shader renders, visuals, or prose): read [references/judged.md](references/judged.md).
+- **Objective climb** (a repeatable command printing a number such as load time, bundle size, query time, or accuracy): read [references/objective.md](references/objective.md). *(ML research experiments with predictions and Runpod belong to `research:experiment` instead.)*
 
-- **The hills**: one page or several, one number or several. Hills that
-  share code climb together, since a fix to one can lift the others.
-- **The measure.** Objective: a command that prints a number, run enough
-  times to see past noise, against what prod runs (a production build, not
-  the dev server). Judged: a `/council` scoring a fixed set of screenshots
-  in agreed categories. Optionally, **references** the person names as the
-  bar (another page of ours, or their screenshots of another product at the
-  same sizes), scored every round beside ours under neutral names, so the
-  judges' drift shows.
-- **What may change**: for a page, its look and layout, and whether
-  reorganising it is in scope. Never what a feature does, and no feature
-  removed.
-- **The target and the budget.** Theirs to set. If they don't, for a judged
-  climb: 9 out of 10 from every judge in every category (and at or above the
-  references), within about 8 rounds. An objective climb needs its number
-  agreed.
-- **What it will cost**: a council per hill per round at least, plus any
-  look across hills and comparisons. Start the Codex and Gemini sign-ins
-  (the council's runners) while they're there, as `/council` says: they
-  need them.
+## 1. Agree the setup
 
-## The loop
+In one short message, agree with the user on:
+- **Hills:** one target or several (targets sharing code climb together because a fix to one can lift or regress the others).
+- **Measure, target, and budget:** what is measured, the stop target, and the round budget (see the mode guide for defaults and cost/sign-ins).
+- **Scope:** what may change (e.g. look, layout, reorganisation, or implementation). Never change what a feature does or remove a feature.
+- **Public deploys:** check whether pushing this branch triggers a public deploy; if it puts the climb in front of users, ask first.
 
-Commit, measure, weigh, decide, change, look; repeat. The parts that have
-mattered:
+## 2. Baseline, freeze, and open the run folder
 
-- **Know the noise before reading a move.** Score the unchanged baseline
-  twice: a move inside the spread, up or down, isn't a move, and a pass by
-  less than it is scored again.
-- **Check the capture before judging.** The screenshots must show the
-  round's commit, or the scores belong to another one; and a judge who finds
-  a listed change missing stops trusting the list.
-- **Undo what made things worse** before building on it.
-- **Freeze the scoring prompt and the scored set**: context, wording rule,
-  categories, reply shape, which screenshots are scored; only the list of
-  changes is new each round. Fixed points can grow (a design kept on
-  purpose, the person's taste), but never just to quiet a finding you
-  declined, and a rise in the round one is added isn't the page improving.
-  Any other change, the judges' effort included, starts a new baseline.
-- **Decide with the council's rules** (*Weigh and act*).
-- **For an objective measure**, find candidates by profiling, and measure
-  one change at a time where it's cheap, so each is attributable.
-- **Look at every change yourself** in the running app, and measure what
-  can be measured rather than eyeballing it.
-- **Keep the climb on disk.** It outlives your context: keep a state file in
-  the run folder (the session's scratchpad, out of the repo where Claude
-  judges start) with what the next decision and the stop rule depend on, and
-  re-read it after a reset. Push every round, since the container can go
-  too; the run folder goes with it, so a climb resumed in a new container
-  starts a new baseline.
+1. Vet and freeze the measure, and measure the noise floor as the mode guide says. A move inside the noise spread is not a move, and a pass within the spread must be re-scored.
+2. Keep two files in the run folder (outside the repo so Claude judges never see them), and re-read both after compaction:
+   - **`state.md`:** the fixed facts decisions and stopping depend on (hills, scope, target, budget, noise floor, plus the mode-specific state such as fixed points, references, and current judging effort, or the frozen command and baseline limiter).
+   - **`decisions.tsv`:** an append-only log using the mode guide's columns, one row per round.
+3. Push every round in case the container dies (resuming in a new container starts a new baseline).
 
-## Several hills
+## 3. Run the loop
 
-A review of all the pages together finds what's inconsistent between them
-and misses each one's details; a review of one page does the reverse. Do
-both.
+Commit, measure, weigh, decide, change, inspect, log; repeat:
+- **Verify every change yourself** against the real artifact and measure what can be measured instead of eyeballing.
+- **Never build on a regression.** Undo what made things worse before moving on, and log every round in `decisions.tsv`.
+- Follow the mode guide for how each round is planned, weighed, and orchestrated.
 
-A finding on several hills, or in shared code, is fixed once. A hill that has
-reached its target still gets scored: a shared change can drop it.
+## 4. Stop and open the PR
 
-## Orchestrating
+Stop when:
+- **Target met** on one commit with regression checks green (and every active judge run at `xhigh` on a judged climb).
+- **Genuine plateau:** after several stagnant rounds, try a structural pivot or combine near-misses first; stop if rounds still stay inside noise.
+- **Budget reached.**
 
-You hold the prompts, the state and the decisions, and you decide who makes
-each change.
+Do not open a PR until the climb stops (pushing every round to an open PR churns CI). Review and open via `/pr-review` — if review fixes could affect the measure, re-measure HEAD or state which commit was measured. Add a `## Hill-climb` section to the PR description (kept through later edits) with each hill's lowest score from each judge per round (or objective medians and ranges), any reference scores, fixed points added, and anything declined to hold scope.
 
-- **One builder by default**: you, or one subagent you keep going back to.
-  UI changes are more tangled than they look (shared styles, components,
-  layouts), and one agent that compacts as it goes does better than a set
-  split up front. Hand a change to a parallel implementer, in its own
-  worktree, only when it's truly independent: two pages that share nothing.
-- **Brief every subagent to edit, commit and report the commit, nothing
-  more.** The repo's instructions may send it to run the app or open a PR,
-  and a second copy of the app collides with yours. You bring the change
-  in, run the app and look.
-- **Findings go back to whoever built the change.** It knows why it made
-  each choice, so it can fix the pattern rather than the one instance.
-- **A fix of a few edits** is quicker to make than to brief.
-- **Overlap the waiting**: while judges score, build what doesn't depend on
-  their answer.
-
-## A structural choice is an experiment
-
-When a fix is a choice between layouts or approaches, prototype each behind
-a temporary switch, capture them side by side, and ask the council to compare
-them. Build the winner properly, take the switch out, and keep the choice as
-a fixed point. When the problem is big ("this feels bad on a phone"), explore
-structures, not polish.
-
-## Effort and stopping
-
-While the wins are easy, judge at a lower effort: rounds come back sooner,
-and cost less. Each change of level is a new baseline, so step up rarely. A
-pass counts only at `xhigh`, so confirm one found lower by scoring that
-commit again.
-
-Stop:
-- **at the target**, on one commit, with every judge run;
-- **on a plateau**, when rounds stop moving beyond noise;
-- **at the budget**.
-
-Short of the target, report what's still short and what the judges say holds
-it back.
-
-## The person's part
-
-- After a round that improves, show before and after side by side with a
-  note on each change (small changes are invisible without them), and carry
-  on: wait only when a choice is theirs.
-- Their taste beats the council's: it becomes a fixed point.
-- The council's pass isn't their approval.
-
-## The branch and the PR
-
-Know what a push deploys; if it puts the climb in front of people, ask
-first. No PR until the climb stops, since an open one reruns CI on every
-round's push; then review and open it the repo's usual way. If its fixes could change the
-result, measure that head again before calling it a pass, or say which commit
-was measured. Then add a `## Hill-climb` section to the description: each
-hill's lowest score per judge each round (medians for an objective measure),
-the references', the fixed points added during the climb, and what was
-declined to hold scope. Keep it there through later edits.
+In your final report, state baseline vs. final against the target and what still holds it back if short of target (plus any mode-specific note).
