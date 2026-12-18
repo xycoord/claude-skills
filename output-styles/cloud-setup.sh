@@ -8,7 +8,7 @@
 # the style reaches cloud sessions within a week. To send it sooner, change the date below and save the
 # environment.
 #
-# Last forced refresh: 2026-11-18
+# Last forced refresh: 2026-12-18
 
 url="${CLEAR_STYLE_URL:-https://raw.githubusercontent.com/xycoord/claude-skills/main/output-styles/clear.md}"
 dir="$HOME/.claude/output-styles"
