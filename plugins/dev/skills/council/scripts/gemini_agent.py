@@ -179,29 +179,34 @@ def ran_models(conversation_id: str) -> list[dict] | None:
 
 
 def plan_sign_in(status: str) -> str | None:
-    """Why agy might not bill the AI plan, or None when it's signed in to it.
+    """Why agy might not bill the AI plan and how to fix it, or None when it's
+    signed in to it.
 
     `status` is what `agy login --status` printed. agy keeps its token in the
     system keyring where there is one, so the token file only counts when an
     older agy can't say how it is signed in.
     """
+    again = "run `agy logout`, then sign in again"
+    settings = AGY_HOME / "settings.json"
     if "signed in as" in status.lower():
         if "(google oauth)" not in status.lower():
-            return "agy isn't signed in with Google OAuth"
+            return f"agy isn't signed in with Google OAuth: {again}"
     elif not (AGY_HOME / "antigravity-oauth-token").is_file():
-        return "agy has no Google sign-in"
+        return f"agy has no Google sign-in: {again}"
     try:
-        saved = json.loads((AGY_HOME / "settings.json").read_text(encoding="utf-8") or "{}")
+        saved = json.loads(settings.read_text(encoding="utf-8") or "{}")
     except FileNotFoundError:
         return None
     except (OSError, json.JSONDecodeError) as error:
-        return f"agy's settings.json can't be read ({error})"
+        return f"agy's settings can't be read ({error}): fix {settings}"
     if not isinstance(saved, dict):
-        return "agy's settings.json isn't a JSON object"
+        return f"agy's settings aren't a JSON object: fix {settings}"
     if saved.get("gcp"):
-        return "agy is signed in to a Google Cloud project, which bills that project"
+        return ("agy is signed in to a Google Cloud project, which bills that project: "
+                f"take `gcp` out of {settings}")
     if saved.get("modelProvider"):
-        return f"agy is set to the {saved['modelProvider']} provider, which bills per token"
+        return (f"agy is set to the {saved['modelProvider']} provider, which bills per token: "
+                f"take `modelProvider` out of {settings}")
     return None
 
 
@@ -260,7 +265,7 @@ def main() -> int:
         return fail(1, f"agy models failed: {listing.strip()[-800:]}")
     off_plan = plan_sign_in(status)
     if off_plan:
-        return fail(3, f"{off_plan}: sign agy in to the Google AI plan instead")
+        return fail(3, off_plan)
     labels = model_labels(listing)
     if model_id not in labels:
         return fail(2, f"{model_id} isn't offered on this account; agy models lists: "

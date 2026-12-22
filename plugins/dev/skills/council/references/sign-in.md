@@ -23,7 +23,7 @@ d=$(mktemp -d); echo "$d"; cd "$d"; mkfifo code
 (sleep 1800 > code & agy login --no-browser < code > login.txt 2>&1 &)
 sleep 3; python3 <this skill>/scripts/format_signin.py --gemini-pane login.txt
 # when the user pastes the code (<d> is the path printed above):
-cd "<d>" && printf '%s\n' "<code>" | timeout 5 tee code > /dev/null || echo "The link expired: start again."
+cd "<d>" && python3 -c 'import os, sys; os.write(os.open("code", os.O_WRONLY | os.O_NONBLOCK), sys.argv[1].encode() + b"\n")' "<code>" || echo "The link expired: start again."
 sleep 5; agy login --status
 ```
 

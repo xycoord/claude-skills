@@ -30,7 +30,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True  # keep __pycache__ out of the plugin folder
 from format_signin import ANSI_RE, missing_oauth_params  # noqa: E402
-from gemini_agent import AGY_HOME, agy_env, plan_sign_in  # noqa: E402
+from gemini_agent import agy_env, plan_sign_in  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 CARD_URI = "ui://council/signin.html"
@@ -51,7 +51,7 @@ TOOLS = [
                        "turn as the result says. Pass as_text when the user can't see the card.",
         "inputSchema": {"type": "object", "properties": {"as_text": {
             "type": "boolean", "description": "Return the sign-in message as markdown to pass on."}}},
-        "annotations": {"readOnlyHint": True, "openWorldHint": True},
+        "annotations": {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": True},
         "_meta": {"ui": {"resourceUri": CARD_URI, "visibility": ["model", "app"]}},
     },
     {
@@ -86,8 +86,7 @@ class Gemini:
         self.output = ""
         self.url: str | None = None
         self.reader: threading.Thread | None = None
-        self.folder: tempfile.TemporaryDirectory | None = None
-        self.refused = False  # agy has a saved sign-in, but Google no longer accepts it
+        self.folder: str | None = None
         self.problem: str | None = None  # why the state is `blocked`
 
     @staticmethod
@@ -96,9 +95,12 @@ class Gemini:
 
     def ask(self, *args: str, timeout: int = 20) -> tuple[int, str]:
         """Run a quick agy command in an empty folder, since agy reads the one it starts in."""
-        with tempfile.TemporaryDirectory(prefix="council-signin-") as empty:
+        empty = tempfile.mkdtemp(prefix="council-signin-")
+        try:
             done = subprocess.run([self.agy(), *args], cwd=empty, env=agy_env(), stdin=subprocess.DEVNULL,
                                   capture_output=True, text=True, timeout=timeout)
+        finally:
+            shutil.rmtree(empty, ignore_errors=True)
         return done.returncode, (done.stdout + done.stderr).strip()
 
     def state(self) -> str:
@@ -114,22 +116,21 @@ class Gemini:
             if "not signed in" in said.lower():
                 return "out"
             raise SignInError(f"Couldn't check whether Gemini is signed in: {said[-300:] or f'agy exited {code}'}")
-        reason = plan_sign_in(said)
-        if reason:
-            fix = ("Run `agy logout`, then sign in again." if "signed in with Google OAuth" in reason
-                   else f"Fix that in {AGY_HOME / 'settings.json'}.")
-            self.problem = f"{reason[0].upper()}{reason[1:]}. {fix}"
-            return "blocked"
-        if self.refused:
-            self.check_accepted()
-        return "out" if self.refused else "in"
+        self.problem = plan_sign_in(said)
+        return "blocked" if self.problem else "in"
 
-    def check_accepted(self) -> None:
-        """Ask Google, since `--status` only reads the saved sign-in."""
+    def drop_refused(self) -> None:
+        """Sign agy out of a saved sign-in that Google has stopped accepting.
+
+        `--status` only reads the saved sign-in, so without this it would go
+        on saying "signed in" while every judge fails.
+        """
         try:
-            self.refused = "sign in" in self.ask("models", timeout=30)[1].lower()  # the judge's own test
+            code, said = self.ask("models", timeout=30)
+            if code != 0 and "please sign in" in said.lower():
+                self.ask("logout")
         except (OSError, subprocess.TimeoutExpired):
-            pass  # no answer says nothing either way
+            pass  # no answer isn't a refusal
 
     def waiting(self) -> bool:
         return self.url is not None and self.proc is not None and self.proc.poll() is None
@@ -146,8 +147,8 @@ class Gemini:
         if self.waiting():
             return
         self.stop()
-        self.folder = tempfile.TemporaryDirectory(prefix="council-signin-")
-        self.proc = subprocess.Popen([self.agy(), "login", "--no-browser"], cwd=self.folder.name,
+        self.folder = tempfile.mkdtemp(prefix="council-signin-")
+        self.proc = subprocess.Popen([self.agy(), "login", "--no-browser"], cwd=self.folder,
                                      env=agy_env(), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                      stderr=subprocess.STDOUT, text=True, errors="replace", bufsize=1)
         self.reader = threading.Thread(target=self._read, args=(self.proc,), daemon=True)
@@ -177,8 +178,11 @@ class Gemini:
         if not code or re.search(r"\s", code) or len(code) > 4096:
             raise SignInError("That doesn't look like Google's code. Copy it again and paste all of it.")
         if not self.waiting():
-            if self.state() == "in":
+            state = self.state()
+            if state == "in":
                 return  # sent twice, or finished somewhere else
+            if state == "blocked":
+                raise SignInError(self.problem)
             self.start()
             raise SignInError("That link had expired. Sign in again with the new one.")
         proc, before = self.proc, len(self.output)
@@ -211,7 +215,7 @@ class Gemini:
             proc.kill()
             proc.wait()
         if self.folder:
-            self.folder.cleanup()
+            shutil.rmtree(self.folder, ignore_errors=True)
             self.folder = None
 
 
@@ -232,11 +236,12 @@ def show(as_text: bool) -> dict:
     state = gemini.state()
     if state == "missing":
         return text("agy isn't installed. Install it as references/sign-in.md says, then call this again.", True)
+    if state == "in":
+        gemini.drop_refused()
+        state = gemini.state()
     if state == "blocked":
         return text(gemini.problem, True)
     if state == "in":
-        gemini.check_accepted()
-    if state == "in" and not gemini.refused:
         return text("Gemini is already signed in. Carry on.")
     gemini.start()
     if not as_text and os.environ.get("CLAUDE_CODE_ENTRYPOINT") in CARD_APPS:

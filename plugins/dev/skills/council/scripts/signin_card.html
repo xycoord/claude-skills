@@ -59,7 +59,7 @@ function theme(c){
   if(c?.theme)document.documentElement.style.colorScheme=c.theme;
   for(const[k,v]of Object.entries(c?.styles?.variables||{}))if(v)document.documentElement.style.setProperty(k,v)}
 
-const fail=t=>{$("err").hidden=!t;$("err").textContent=t||""};
+const fail=(t="")=>{$("err").hidden=!t;if($("err").textContent!==t)$("err").textContent=t};
 function draw(){
   const s=view?.state, out=s==="out"&&!busy;
   $("title").textContent=title||(s==="in"?"Council ready":s==="missing"?"Gemini isn’t installed yet":s==="blocked"?"Gemini’s sign-in needs fixing":s?"Sign in to start the council":"Council sign-in");
@@ -71,8 +71,9 @@ function draw(){
   $("st").className=s==="in"&&!busy?"st ok":"st"}
 async function refresh(){
   const now=await tool("council_signin_status");
-  if(now.state==="in"||now.state!==view?.state||now.url!==view?.url)fail();
-  view=now;draw();if(now.problem)fail(now.problem);
+  if(now.problem)fail(now.problem);
+  else if(now.state==="in"||now.state!==view?.state||now.url!==view?.url)fail();
+  view=now;draw();
   // Only the card the code went into reports back, however late the news comes.
   if(sent&&now.state==="in"){sent=false;tell()}}
 
@@ -108,5 +109,7 @@ new ResizeObserver(()=>post({method:"ui/notifications/size-changed",params:{widt
     theme(r.hostContext);post({method:"ui/notifications/initialized"});await refresh()}
   catch(x){view={};draw();fail(x.message)}
   // Notices a sign-in finished elsewhere, or a link that has expired.
-  setInterval(()=>{if(!document.hidden&&!busy&&view?.state!=="in")refresh().catch(()=>{})},10000)})();
+  while(true){
+    await new Promise(r=>setTimeout(r,10000));
+    if(!document.hidden&&!busy&&view?.state!=="in")await refresh().catch(()=>{})}})();
 </script></body></html>
