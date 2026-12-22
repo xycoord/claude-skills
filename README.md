@@ -30,6 +30,10 @@ judge through `plugins/dev/skills/council/scripts/gemini_agent.py`, which needs
 the Antigravity CLI (`agy`) signed in to a Google AI plan. Their docstrings
 have the setup.
 
+The plugin also starts a small MCP server (`plugins/dev/.mcp.json`) that shows
+a Gemini sign-in card in T3 Code and the Claude desktop app, and falls back to
+a message with the link anywhere else.
+
 ## Writing style
 
 `output-styles/clear.md` is the "Clear" output style: how Claude should write to Logan in every session. It leads with the point, says less but in full sentences, keeps prose as the default, stays quiet while working, and asks each question once, at the end. It isn't part of a plugin, because it reaches each place a different way:

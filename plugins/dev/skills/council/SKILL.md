@@ -27,7 +27,7 @@ Read each runner script's docstring for `--cwd`, exit codes, and cost before the
 
 Do this as soon as a council is in view, including one planned for later in the task, named in a spec, or part of a `/hill-climb`, while the user is still present.
 
-Check each active external judge (`agy models` in an empty folder; `codex login status` when GPT is active). If an active CLI is missing or not signed in, read [references/sign-in.md](references/sign-in.md) and use `scripts/format_signin.py` to emit the exact sign-in message before continuing.
+Check each active external judge (`agy models` in an empty folder; `codex login status` when GPT is active). If an active CLI is missing or not signed in, read [references/sign-in.md](references/sign-in.md): Gemini signs in through the `council_signin` tool, which shows the user a card, and Codex through a message from `scripts/format_signin.py`. Then end your turn so the user can act. A link written mid-turn may never reach them.
 
 ## 2. Build one isolated prompt
 

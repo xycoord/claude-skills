@@ -33,12 +33,12 @@ out, about 90 seconds) didn't move either window by a whole percent.
 
 Setup, once per cloud container (agy isn't kept between containers): install
 agy (curl -fsSL https://antigravity.google/cli/install.sh | bash, which puts
-it in ~/.local/bin), then sign in by running agy in a terminal (tmux in a
-cloud session): choose Google OAuth, the person opens the link, signs in and
-pastes the code back. It refuses a Google Cloud project or API-key sign-in,
-and runs with API keys taken out of its environment, the Gemini API provider
+it in ~/.local/bin), then sign in with the council_signin tool
+(signin_server.py) or `agy login --no-browser`: the person opens the link,
+signs in and pastes the code back. It refuses a Google Cloud project or
+API-key sign-in, and runs with API keys taken out of its environment, the Gemini API provider
 switched off and AI credits switched off, so it can only use the plan's
-quota. Written against agy 1.5.13.
+quota. Written against agy 1.5.13, checked again with 1.6.2.
 
 Exit codes: 0 done · 1 failed (including a timeout, an empty answer, or a run
 ended by an action it couldn't ask about) · 2 bad arguments · 3 agy missing,
@@ -178,10 +178,14 @@ def ran_models(conversation_id: str) -> list[dict] | None:
             for (data,) in rows]
 
 
-def plan_sign_in() -> str | None:
-    """Why agy might not bill the AI plan, or None when it's signed in to it."""
-    if not (AGY_HOME / "antigravity-oauth-token").is_file():
-        return "agy has no Google sign-in token"
+def plan_sign_in(status: str) -> str | None:
+    """Why agy might not bill the AI plan, or None when it's signed in to it.
+
+    `status` is what `agy login --status` printed. agy keeps its token in the
+    system keyring where there is one, so a missing token file proves nothing.
+    """
+    if "(google oauth)" not in status.lower() and not (AGY_HOME / "antigravity-oauth-token").is_file():
+        return "agy isn't signed in with Google OAuth"
     try:
         saved = json.loads((AGY_HOME / "settings.json").read_text(encoding="utf-8") or "{}")
     except FileNotFoundError:
@@ -244,14 +248,15 @@ def main() -> int:
     model_id = f"{args.model}-{args.effort}"
     with tempfile.TemporaryDirectory(prefix="gemini-agent-check-") as check_dir:
         code, listing = run_quick(agy, ["models"], Path(check_dir))
+        _, status = run_quick(agy, ["login", "--status"], Path(check_dir))
     if "sign in" in listing.lower():
-        return fail(3, "agy isn't signed in: run agy in a terminal and choose Google OAuth "
+        return fail(3, "agy isn't signed in: use the council_signin tool or agy login "
                        "(the person signs in and pastes the code)")
     if code != 0:
         return fail(1, f"agy models failed: {listing.strip()[-800:]}")
-    off_plan = plan_sign_in()
+    off_plan = plan_sign_in(status)
     if off_plan:
-        return fail(3, f"{off_plan}: sign agy in with Google OAuth instead")
+        return fail(3, f"{off_plan}: sign agy in to the Google AI plan instead")
     labels = model_labels(listing)
     if model_id not in labels:
         return fail(2, f"{model_id} isn't offered on this account; agy models lists: "
