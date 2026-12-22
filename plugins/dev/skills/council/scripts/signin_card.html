@@ -92,7 +92,7 @@ $("form").onsubmit=async e=>{e.preventDefault();
   // Declined means the code was never sent, so keep it to submit again.
   const declined=/declined/i.test(problem);
   if(declined)sent=false;else $("code").value="";
-  try{await refresh();sent=false}catch(x){problem=problem||x.message}
+  try{await refresh();if(view.state==="out")sent=false}catch(x){problem=problem||x.message}
   busy="";draw();
   if(view?.state!=="in")fail(view?.problem||problem)};
 async function tell(){

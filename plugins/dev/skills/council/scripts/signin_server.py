@@ -30,7 +30,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True  # keep __pycache__ out of the plugin folder
 from format_signin import ANSI_RE, missing_oauth_params  # noqa: E402
-from gemini_agent import agy_env, plan_sign_in  # noqa: E402
+from gemini_agent import agy_env, needs_sign_in, plan_sign_in  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 CARD_URI = "ui://council/signin.html"
@@ -47,7 +47,7 @@ TOOLS = [
         "name": "council_signin",
         "title": "Show the council sign-in card",
         "description": "Start the council's Gemini sign-in and show the user a card with the link and a box "
-                       "for the code. Call it only when `agy` is installed but not signed in, then end your "
+                       "for the code. Clears a saved sign-in that Google has stopped accepting. Call it only when `agy` is installed but not signed in, then end your "
                        "turn as the result says. Pass as_text when the user can't see the card.",
         "inputSchema": {"type": "object", "properties": {"as_text": {
             "type": "boolean", "description": "Return the sign-in message as markdown to pass on."}}},
@@ -126,11 +126,17 @@ class Gemini:
         on saying "signed in" while every judge fails.
         """
         try:
-            code, said = self.ask("models", timeout=30)
-            if code != 0 and "please sign in" in said.lower():
-                self.ask("logout")
+            if not needs_sign_in(self.ask("models", timeout=30)[1]):
+                return
         except (OSError, subprocess.TimeoutExpired):
-            pass  # no answer isn't a refusal
+            return  # no answer isn't a refusal
+        try:
+            cleared = self.ask("logout")[0] == 0
+        except (OSError, subprocess.TimeoutExpired):
+            cleared = False
+        if not cleared:
+            raise SignInError("Google no longer accepts agy's saved sign-in, and it couldn't be cleared. "
+                              "Run `agy logout`, then try again.")
 
     def waiting(self) -> bool:
         return self.url is not None and self.proc is not None and self.proc.poll() is None
@@ -147,6 +153,8 @@ class Gemini:
         if self.waiting():
             return
         self.stop()
+        if self.agy() is None:
+            raise SignInError("agy isn't installed any more, so Gemini can't sign in.")
         self.folder = tempfile.mkdtemp(prefix="council-signin-")
         self.proc = subprocess.Popen([self.agy(), "login", "--no-browser"], cwd=self.folder,
                                      env=agy_env(), stdin=subprocess.PIPE, stdout=subprocess.PIPE,

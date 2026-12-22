@@ -178,6 +178,11 @@ def ran_models(conversation_id: str) -> list[dict] | None:
             for (data,) in rows]
 
 
+def needs_sign_in(listing: str) -> bool:
+    """Whether `agy models` asked for a sign-in instead of listing models."""
+    return "sign in" in listing.lower()
+
+
 def plan_sign_in(status: str) -> str | None:
     """Why agy might not bill the AI plan and how to fix it, or None when it's
     signed in to it.
@@ -197,7 +202,7 @@ def plan_sign_in(status: str) -> str | None:
         saved = json.loads(settings.read_text(encoding="utf-8") or "{}")
     except FileNotFoundError:
         return None
-    except (OSError, json.JSONDecodeError) as error:
+    except (OSError, ValueError) as error:  # not JSON, or not UTF-8
         return f"agy's settings can't be read ({error}): fix {settings}"
     if not isinstance(saved, dict):
         return f"agy's settings aren't a JSON object: fix {settings}"
@@ -258,7 +263,7 @@ def main() -> int:
     with tempfile.TemporaryDirectory(prefix="gemini-agent-check-") as check_dir:
         code, listing = run_quick(agy, ["models"], Path(check_dir))
         _, status = run_quick(agy, ["login", "--status"], Path(check_dir))
-    if "sign in" in listing.lower():
+    if needs_sign_in(listing):
         return fail(3, "agy isn't signed in: use the council_signin tool or agy login "
                        "(the person signs in and pastes the code)")
     if code != 0:
