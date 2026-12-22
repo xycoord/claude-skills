@@ -37,7 +37,7 @@ h1{margin-bottom:8px}
 <script>
 const $=id=>document.getElementById(id), pending=new Map();
 const DONE="I've signed in to Gemini for the council.";
-let nextId=0, view=null, busy="", title="";
+let nextId=0, view=null, busy="", title="", sent=false;
 
 // JSON-RPC with the app that holds the card (MCP Apps).
 const post=m=>parent.postMessage({jsonrpc:"2.0",...m},"*");
@@ -62,14 +62,19 @@ function theme(c){
 const fail=t=>{$("err").hidden=!t;$("err").textContent=t||""};
 function draw(){
   const s=view?.state, out=s==="out"&&!busy;
-  $("title").textContent=title||(s==="in"?"Council ready":s?"Sign in to start the council":"Council sign-in");
+  $("title").textContent=title||(s==="in"?"Council ready":s==="missing"?"Gemini isn’t installed yet":s?"Sign in to start the council":"Council sign-in");
   $("open").hidden=!(out&&view.url);if(view?.url)$("open").href=view.url;
   $("renew").hidden=!(out&&!view.url);
   $("form").hidden=!(out&&view.url);
   $("send").hidden=!$("code").value.trim();
   $("st").textContent=busy||(s==="in"?"Signed in":s==="missing"?"Not installed":s==="out"?"":view===null?"Checking…":"");
   $("st").className=s==="in"&&!busy?"st ok":"st"}
-async function refresh(){view=await tool("council_signin_status");draw()}
+async function refresh(){
+  const now=await tool("council_signin_status");
+  if(now.state==="in"||now.state!==view?.state||now.url!==view?.url)fail();
+  view=now;draw();
+  // Only the card the code went into reports back, however late the news comes.
+  if(sent&&now.state==="in"){sent=false;tell()}}
 
 $("open").onclick=e=>{e.preventDefault();fail();
   request("ui/open-link",{url:view.url}).then(r=>{if(r.isError)throw Error("the app refused it")})
@@ -80,14 +85,14 @@ $("renew").onclick=async()=>{busy="Getting a link…";fail();draw();
 $("code").oninput=draw;
 $("form").onsubmit=async e=>{e.preventDefault();
   const code=$("code").value.trim();if(!code||busy)return;
-  busy="Checking code…";fail();draw();
+  busy="Checking code…";sent=true;fail();draw();
   let problem="";
   try{await tool("council_signin_submit",{code})}catch(x){problem=x.message}
   // Declined means the code was never sent, so keep it to submit again.
   if(!/declined/i.test(problem))$("code").value="";
   try{await refresh()}catch(x){problem=problem||x.message}
   busy="";draw();
-  if(view?.state==="in")tell();else fail(problem)};
+  if(view?.state!=="in")fail(problem)};
 async function tell(){
   const ask="Council ready. Tell Claude to carry on.";
   try{const r=await request("ui/message",{role:"user",content:[{type:"text",text:DONE}]});

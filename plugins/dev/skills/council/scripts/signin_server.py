@@ -29,7 +29,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True  # keep __pycache__ out of the plugin folder
 from format_signin import ANSI_RE, missing_oauth_params  # noqa: E402
-from gemini_agent import agy_env  # noqa: E402
+from gemini_agent import agy_env, plan_sign_in  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 CARD_URI = "ui://council/signin.html"
@@ -38,6 +38,8 @@ CARD_META = {"ui": {"prefersBorder": True}}
 CARD_APPS = ("t3-code", "claude-desktop")  # CLAUDE_CODE_ENTRYPOINT values seen to draw it
 URL_RE = re.compile(r"(https://accounts\.google\.com/o/oauth2/auth\S+)\s")
 LINK_WAIT, CODE_WAIT = 20, 45
+DATA_NOTE = ("one sentence saying that whether Google may use these conversations follows the Enable Telemetry "
+             "setting on their Google account (`/config` in agy)")
 
 TOOLS = [
     {
@@ -83,27 +85,41 @@ class Gemini:
         self.output = ""
         self.url: str | None = None
         self.reader: threading.Thread | None = None
+        self.refused = False  # agy says it's signed in, but Google no longer accepts it
+        self.cwd = tempfile.mkdtemp(prefix="council-signin-")  # agy reads its folder: keep it empty
 
     @staticmethod
     def agy() -> str | None:
         return shutil.which("agy") or shutil.which(str(Path.home() / ".local" / "bin" / "agy"))
 
     def state(self) -> str:
-        """`missing`, `in` or `out`."""
+        """`missing`, `in` (to the AI plan, as the judge requires) or `out`."""
         agy = self.agy()
         if agy is None:
             return "missing"
         try:
-            done = subprocess.run([agy, "login", "--status"], cwd=tempfile.gettempdir(), env=agy_env(),
+            done = subprocess.run([agy, "login", "--status"], cwd=self.cwd, env=agy_env(),
                                   stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=20)
         except (OSError, subprocess.TimeoutExpired) as error:
             raise SignInError("Couldn't check whether Gemini is signed in.") from error
         if done.returncode == 0:
-            return "in"
+            problem = plan_sign_in(done.stdout + done.stderr)
+            if problem:
+                raise SignInError(f"{problem[0].upper()}{problem[1:]}. Run `agy logout`, then sign in again.")
+            return "out" if self.refused else "in"
         if "not signed in" in (done.stdout + done.stderr).lower():
             return "out"
         raise SignInError("Couldn't check whether Gemini is signed in: "
                           + ((done.stderr or done.stdout).strip()[-300:] or f"agy exited {done.returncode}"))
+
+    def check_accepted(self) -> None:
+        """Ask Google, since `--status` only reads the saved sign-in."""
+        try:
+            done = subprocess.run([self.agy(), "models"], cwd=self.cwd, env=agy_env(), stdin=subprocess.DEVNULL,
+                                  capture_output=True, text=True, timeout=30)
+        except (OSError, subprocess.TimeoutExpired):
+            return  # no answer isn't a refusal
+        self.refused = done.returncode != 0 and "sign in" in (done.stdout + done.stderr).lower()
 
     def waiting(self) -> bool:
         return self.url is not None and self.proc is not None and self.proc.poll() is None
@@ -119,7 +135,7 @@ class Gemini:
         if self.waiting():
             return
         self.stop()
-        self.proc = subprocess.Popen([self.agy(), "login", "--no-browser"], cwd=tempfile.gettempdir(),
+        self.proc = subprocess.Popen([self.agy(), "login", "--no-browser"], cwd=self.cwd,
                                      env=agy_env(), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                      stderr=subprocess.STDOUT, text=True, errors="replace", bufsize=1)
         self.reader = threading.Thread(target=self._read, args=(self.proc,), daemon=True)
@@ -149,6 +165,8 @@ class Gemini:
         if not code or re.search(r"\s", code) or len(code) > 4096:
             raise SignInError("That doesn't look like Google's code. Copy it again and paste all of it.")
         if not self.waiting():
+            if self.state() == "in":
+                return  # sent twice, or finished somewhere else
             self.start()
             raise SignInError("That link had expired. Sign in again with the new one.")
         proc, before = self.proc, len(self.output)
@@ -164,6 +182,8 @@ class Gemini:
         except OSError:
             pass  # it ended first: the check below says how that went
         said = self.output[before:].replace(code, "").strip()
+        if proc.poll() == 0:
+            self.refused = False
         self.stop()
         if self.state() == "in":
             return
@@ -178,9 +198,13 @@ class Gemini:
             proc.kill()
             proc.wait()
 
+    def close(self) -> None:
+        self.stop()
+        shutil.rmtree(self.cwd, ignore_errors=True)
+
 
 gemini = Gemini()
-atexit.register(gemini.stop)
+atexit.register(gemini.close)
 
 
 def text(message: str, error: bool = False) -> dict:
@@ -196,16 +220,18 @@ def show(as_text: bool) -> dict:
     if state == "missing":
         return text("agy isn't installed. Install it as references/sign-in.md says, then call this again.", True)
     if state == "in":
+        gemini.check_accepted()
+    if state == "in" and not gemini.refused:
         return text("Gemini is already signed in. Carry on.")
     gemini.start()
     if not as_text and os.environ.get("CLAUDE_CODE_ENTRYPOINT") in CARD_APPS:
         return text("The sign-in card is on the user's screen. End your turn now with one short sentence asking "
-                    "them to sign in with it. Don't repeat what it shows. It sends a message to this chat when "
-                    "they finish. If they can't see it, call this again with as_text.")
+                    f"them to sign in with it, and {DATA_NOTE}. Don't repeat what the card shows. It sends a "
+                    "message to this chat when they finish. If they can't see it, call this again with as_text.")
     block = subprocess.run([sys.executable, str(HERE / "format_signin.py"), "--gemini-url", gemini.url],
                            capture_output=True, text=True, check=True).stdout.strip()
-    return text("End your turn with the block below, word for word. When the user pastes the code, pass it to "
-                f"council_signin_submit.\n\n{block}")
+    return text(f"End your turn with the block below, word for word, then {DATA_NOTE}. When the user pastes the "
+                f"code, pass it to council_signin_submit.\n\n{block}")
 
 
 def call_tool(name: str, args: dict) -> dict:

@@ -7,22 +7,23 @@ Check only the active judges listed in `SKILL.md` before messaging the user so t
 1. Check for `agy` on `PATH` or at `~/.local/bin/agy`. If missing, install it with `curl -fsSL https://antigravity.google/cli/install.sh | bash`. The installer adds a `PATH` line to the user's shell files, so mention that when you install it on their own machine.
 2. Run `agy models` in an empty folder. A list of models means it is signed in.
 3. Otherwise call the `council_signin` tool (from this plugin's `council` MCP server; load it with ToolSearch if it is deferred). It starts the sign-in and says how to end your turn:
-   - **T3 Code and the Claude desktop app** show a card with the link and a box for the code. End your turn with one short sentence pointing to it. The card finishes the sign-in and sends "I've signed in to Gemini for the council."
+   - **T3 Code and the Claude desktop app** show a card with the link and a box for the code. End your turn as the result says. The card finishes the sign-in and sends "I've signed in to Gemini for the council."
    - **Anywhere else**, or with `as_text` when the user can't see the card, it returns a markdown block. End your turn with that block word for word, and pass the code the user pastes to `council_signin_submit`.
 4. When the user is back, confirm `agy models` lists models before launching the judge.
 5. If the user left without signing in, skip the Gemini judge and note it beside the result.
 
 The link only works while the session that made it is open. If it has expired, the card offers a new one; without the card, call `council_signin` again.
 
-Whether Google may use these conversations to improve its products is a setting on the user's Google account (`Enable Telemetry` in agy's `/config`), and this sign-in doesn't ask about it. The first time you sign in an account, tell the user where that setting is.
+Whether Google may use these conversations to improve its products is a setting on the user's Google account (`Enable Telemetry` in agy's `/config`), and this sign-in doesn't ask about it. Say so when you hand the sign-in over, as the tool result asks.
 
-If the `council_signin` tool isn't available, run the sign-in by hand from an empty folder:
+If the `council_signin` tool isn't available, run the sign-in by hand. Use the folder's full path every time, because the code arrives in a later turn, when the shell may be back in the user's project:
 
 ```bash
-mkfifo code && (sleep 1800 > code & agy login --no-browser < code > login.txt 2>&1 &)
-sleep 3; python3 <this skill>/scripts/format_signin.py --gemini-pane login.txt
-# when the user pastes the code:
-printf '%s\n' "<code>" > code; sleep 5; agy login --status
+d=$(mktemp -d); echo "$d"; cd "$d"; mkfifo "$d/code"
+(sleep 1800 > "$d/code" & agy login --no-browser < "$d/code" > "$d/login.txt" 2>&1 &)
+sleep 3; python3 <this skill>/scripts/format_signin.py --gemini-pane "$d/login.txt"
+# when the user pastes the code (<d> is the path printed above):
+[ -p "<d>/code" ] && printf '%s\n' "<code>" > "<d>/code"; sleep 5; agy login --status
 ```
 
 ## Codex

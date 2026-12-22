@@ -182,10 +182,14 @@ def plan_sign_in(status: str) -> str | None:
     """Why agy might not bill the AI plan, or None when it's signed in to it.
 
     `status` is what `agy login --status` printed. agy keeps its token in the
-    system keyring where there is one, so a missing token file proves nothing.
+    system keyring where there is one, so the token file only counts when an
+    older agy can't say how it is signed in.
     """
-    if "(google oauth)" not in status.lower() and not (AGY_HOME / "antigravity-oauth-token").is_file():
-        return "agy isn't signed in with Google OAuth"
+    if "signed in as" in status.lower():
+        if "(google oauth)" not in status.lower():
+            return "agy isn't signed in with Google OAuth"
+    elif not (AGY_HOME / "antigravity-oauth-token").is_file():
+        return "agy has no Google sign-in"
     try:
         saved = json.loads((AGY_HOME / "settings.json").read_text(encoding="utf-8") or "{}")
     except FileNotFoundError:
