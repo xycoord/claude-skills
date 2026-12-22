@@ -74,7 +74,9 @@ async function refresh(){
   if(now.problem)fail(now.problem);
   else if(now.state==="in"||now.state!==view?.state||now.url!==view?.url)fail();
   view=now;draw();
-  // Only the card the code went into reports back, however late the news comes.
+  // Only the card the code went into reports back, however late the news comes,
+  // and not once it is signed out again: that code came to nothing.
+  if(now.state==="out")sent=false;
   if(sent&&now.state==="in"){sent=false;tell()}}
 
 $("open").onclick=e=>{e.preventDefault();fail();
@@ -92,7 +94,7 @@ $("form").onsubmit=async e=>{e.preventDefault();
   // Declined means the code was never sent, so keep it to submit again.
   const declined=/declined/i.test(problem);
   if(declined)sent=false;else $("code").value="";
-  try{await refresh();if(view.state==="out")sent=false}catch(x){problem=problem||x.message}
+  try{await refresh()}catch(x){problem=problem||x.message}
   busy="";draw();
   if(view?.state!=="in")fail(view?.problem||problem)};
 async function tell(){

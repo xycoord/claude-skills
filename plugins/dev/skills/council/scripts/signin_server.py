@@ -47,11 +47,11 @@ TOOLS = [
         "name": "council_signin",
         "title": "Show the council sign-in card",
         "description": "Start the council's Gemini sign-in and show the user a card with the link and a box "
-                       "for the code. Clears a saved sign-in that Google has stopped accepting. Call it only when `agy` is installed but not signed in, then end your "
+                       "for the code. Call it only when `agy models` asks for a sign-in, then end your "
                        "turn as the result says. Pass as_text when the user can't see the card.",
         "inputSchema": {"type": "object", "properties": {"as_text": {
             "type": "boolean", "description": "Return the sign-in message as markdown to pass on."}}},
-        "annotations": {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": True},
+        "annotations": {"readOnlyHint": True, "openWorldHint": True},
         "_meta": {"ui": {"resourceUri": CARD_URI, "visibility": ["model", "app"]}},
     },
     {
@@ -119,24 +119,12 @@ class Gemini:
         self.problem = plan_sign_in(said)
         return "blocked" if self.problem else "in"
 
-    def drop_refused(self) -> None:
-        """Sign agy out of a saved sign-in that Google has stopped accepting.
-
-        `--status` only reads the saved sign-in, so without this it would go
-        on saying "signed in" while every judge fails.
-        """
+    def refused(self) -> bool:
+        """Whether Google has stopped accepting the saved sign-in, which `--status` can't tell."""
         try:
-            if not needs_sign_in(self.ask("models", timeout=30)[1]):
-                return
+            return needs_sign_in(self.ask("models", timeout=30)[1])
         except (OSError, subprocess.TimeoutExpired):
-            return  # no answer isn't a refusal
-        try:
-            cleared = self.ask("logout")[0] == 0
-        except (OSError, subprocess.TimeoutExpired):
-            cleared = False
-        if not cleared:
-            raise SignInError("Google no longer accepts agy's saved sign-in, and it couldn't be cleared. "
-                              "Run `agy logout`, then try again.")
+            return False  # no answer isn't a refusal
 
     def waiting(self) -> bool:
         return self.url is not None and self.proc is not None and self.proc.poll() is None
@@ -244,11 +232,11 @@ def show(as_text: bool) -> dict:
     state = gemini.state()
     if state == "missing":
         return text("agy isn't installed. Install it as references/sign-in.md says, then call this again.", True)
-    if state == "in":
-        gemini.drop_refused()
-        state = gemini.state()
     if state == "blocked":
         return text(gemini.problem, True)
+    if state == "in" and gemini.refused():
+        return text("agy has a saved sign-in, but asks for a new one when it's used. Run `agy logout`, then call "
+                    "this again.", True)
     if state == "in":
         return text("Gemini is already signed in. Carry on.")
     gemini.start()
