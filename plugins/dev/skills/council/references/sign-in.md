@@ -19,11 +19,12 @@ Whether Google may use these conversations to improve its products is a setting 
 If the `council_signin` tool isn't available, run the sign-in by hand. Use the folder's full path every time, because the code arrives in a later turn, when the shell may be back in the user's project:
 
 ```bash
-d=$(mktemp -d); echo "$d"; cd "$d"; mkfifo "$d/code"
-(sleep 1800 > "$d/code" & agy login --no-browser < "$d/code" > "$d/login.txt" 2>&1 &)
-sleep 3; python3 <this skill>/scripts/format_signin.py --gemini-pane "$d/login.txt"
+d=$(mktemp -d); echo "$d"; cd "$d"; mkfifo code
+(sleep 1800 > code & agy login --no-browser < code > login.txt 2>&1 &)
+sleep 3; python3 <this skill>/scripts/format_signin.py --gemini-pane login.txt
 # when the user pastes the code (<d> is the path printed above):
-[ -p "<d>/code" ] && printf '%s\n' "<code>" > "<d>/code"; sleep 5; agy login --status
+cd "<d>" && printf '%s\n' "<code>" | timeout 5 tee code > /dev/null || echo "The link expired: start again."
+sleep 5; agy login --status
 ```
 
 ## Codex

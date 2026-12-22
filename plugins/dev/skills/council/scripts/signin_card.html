@@ -62,7 +62,7 @@ function theme(c){
 const fail=t=>{$("err").hidden=!t;$("err").textContent=t||""};
 function draw(){
   const s=view?.state, out=s==="out"&&!busy;
-  $("title").textContent=title||(s==="in"?"Council ready":s==="missing"?"Gemini isn’t installed yet":s?"Sign in to start the council":"Council sign-in");
+  $("title").textContent=title||(s==="in"?"Council ready":s==="missing"?"Gemini isn’t installed yet":s==="blocked"?"Gemini’s sign-in needs fixing":s?"Sign in to start the council":"Council sign-in");
   $("open").hidden=!(out&&view.url);if(view?.url)$("open").href=view.url;
   $("renew").hidden=!(out&&!view.url);
   $("form").hidden=!(out&&view.url);
@@ -72,7 +72,7 @@ function draw(){
 async function refresh(){
   const now=await tool("council_signin_status");
   if(now.state==="in"||now.state!==view?.state||now.url!==view?.url)fail();
-  view=now;draw();
+  view=now;draw();if(now.problem)fail(now.problem);
   // Only the card the code went into reports back, however late the news comes.
   if(sent&&now.state==="in"){sent=false;tell()}}
 
@@ -89,10 +89,11 @@ $("form").onsubmit=async e=>{e.preventDefault();
   let problem="";
   try{await tool("council_signin_submit",{code})}catch(x){problem=x.message}
   // Declined means the code was never sent, so keep it to submit again.
-  if(!/declined/i.test(problem))$("code").value="";
-  try{await refresh()}catch(x){problem=problem||x.message}
+  const declined=/declined/i.test(problem);
+  if(declined)sent=false;else $("code").value="";
+  try{await refresh();sent=false}catch(x){problem=problem||x.message}
   busy="";draw();
-  if(view?.state!=="in")fail(problem)};
+  if(view?.state!=="in")fail(view?.problem||problem)};
 async function tell(){
   const ask="Council ready. Tell Claude to carry on.";
   try{const r=await request("ui/message",{role:"user",content:[{type:"text",text:DONE}]});

@@ -20,6 +20,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -29,7 +30,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True  # keep __pycache__ out of the plugin folder
 from format_signin import ANSI_RE, missing_oauth_params  # noqa: E402
-from gemini_agent import agy_env, plan_sign_in  # noqa: E402
+from gemini_agent import AGY_HOME, agy_env, plan_sign_in  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 CARD_URI = "ui://council/signin.html"
@@ -85,41 +86,50 @@ class Gemini:
         self.output = ""
         self.url: str | None = None
         self.reader: threading.Thread | None = None
-        self.refused = False  # agy says it's signed in, but Google no longer accepts it
-        self.cwd = tempfile.mkdtemp(prefix="council-signin-")  # agy reads its folder: keep it empty
+        self.folder: tempfile.TemporaryDirectory | None = None
+        self.refused = False  # agy has a saved sign-in, but Google no longer accepts it
+        self.problem: str | None = None  # why the state is `blocked`
 
     @staticmethod
     def agy() -> str | None:
         return shutil.which("agy") or shutil.which(str(Path.home() / ".local" / "bin" / "agy"))
 
+    def ask(self, *args: str, timeout: int = 20) -> tuple[int, str]:
+        """Run a quick agy command in an empty folder, since agy reads the one it starts in."""
+        with tempfile.TemporaryDirectory(prefix="council-signin-") as empty:
+            done = subprocess.run([self.agy(), *args], cwd=empty, env=agy_env(), stdin=subprocess.DEVNULL,
+                                  capture_output=True, text=True, timeout=timeout)
+        return done.returncode, (done.stdout + done.stderr).strip()
+
     def state(self) -> str:
-        """`missing`, `in` (to the AI plan, as the judge requires) or `out`."""
-        agy = self.agy()
-        if agy is None:
+        """`missing`, `out`, `in`, or `blocked`: signed in, but not in a way the judge accepts."""
+        self.problem = None
+        if self.agy() is None:
             return "missing"
         try:
-            done = subprocess.run([agy, "login", "--status"], cwd=self.cwd, env=agy_env(),
-                                  stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=20)
+            code, said = self.ask("login", "--status")
         except (OSError, subprocess.TimeoutExpired) as error:
             raise SignInError("Couldn't check whether Gemini is signed in.") from error
-        if done.returncode == 0:
-            problem = plan_sign_in(done.stdout + done.stderr)
-            if problem:
-                raise SignInError(f"{problem[0].upper()}{problem[1:]}. Run `agy logout`, then sign in again.")
-            return "out" if self.refused else "in"
-        if "not signed in" in (done.stdout + done.stderr).lower():
-            return "out"
-        raise SignInError("Couldn't check whether Gemini is signed in: "
-                          + ((done.stderr or done.stdout).strip()[-300:] or f"agy exited {done.returncode}"))
+        if code != 0:
+            if "not signed in" in said.lower():
+                return "out"
+            raise SignInError(f"Couldn't check whether Gemini is signed in: {said[-300:] or f'agy exited {code}'}")
+        reason = plan_sign_in(said)
+        if reason:
+            fix = ("Run `agy logout`, then sign in again." if "signed in with Google OAuth" in reason
+                   else f"Fix that in {AGY_HOME / 'settings.json'}.")
+            self.problem = f"{reason[0].upper()}{reason[1:]}. {fix}"
+            return "blocked"
+        if self.refused:
+            self.check_accepted()
+        return "out" if self.refused else "in"
 
     def check_accepted(self) -> None:
         """Ask Google, since `--status` only reads the saved sign-in."""
         try:
-            done = subprocess.run([self.agy(), "models"], cwd=self.cwd, env=agy_env(), stdin=subprocess.DEVNULL,
-                                  capture_output=True, text=True, timeout=30)
+            self.refused = "sign in" in self.ask("models", timeout=30)[1].lower()  # the judge's own test
         except (OSError, subprocess.TimeoutExpired):
-            return  # no answer isn't a refusal
-        self.refused = done.returncode != 0 and "sign in" in (done.stdout + done.stderr).lower()
+            pass  # no answer says nothing either way
 
     def waiting(self) -> bool:
         return self.url is not None and self.proc is not None and self.proc.poll() is None
@@ -128,14 +138,16 @@ class Gemini:
         state = self.state()
         if state == "in":
             self.stop()
-        return {"state": state, "url": self.url if state == "out" and self.waiting() else None}
+        return {"state": state, "url": self.url if state == "out" and self.waiting() else None,
+                "problem": self.problem}
 
     def start(self) -> None:
         """Have a login process waiting for a code, reusing one that already is."""
         if self.waiting():
             return
         self.stop()
-        self.proc = subprocess.Popen([self.agy(), "login", "--no-browser"], cwd=self.cwd,
+        self.folder = tempfile.TemporaryDirectory(prefix="council-signin-")
+        self.proc = subprocess.Popen([self.agy(), "login", "--no-browser"], cwd=self.folder.name,
                                      env=agy_env(), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                      stderr=subprocess.STDOUT, text=True, errors="replace", bufsize=1)
         self.reader = threading.Thread(target=self._read, args=(self.proc,), daemon=True)
@@ -182,11 +194,12 @@ class Gemini:
         except OSError:
             pass  # it ended first: the check below says how that went
         said = self.output[before:].replace(code, "").strip()
-        if proc.poll() == 0:
-            self.refused = False
         self.stop()
-        if self.state() == "in":
+        state = self.state()
+        if state == "in":
             return
+        if state == "blocked":
+            raise SignInError(self.problem)
         self.start()  # agy gives up after one bad code, so that link is spent
         if "invalid_grant" in said:
             raise SignInError("Google didn't accept that code. Sign in again with the new link.")
@@ -197,14 +210,14 @@ class Gemini:
         if proc and proc.poll() is None:
             proc.kill()
             proc.wait()
-
-    def close(self) -> None:
-        self.stop()
-        shutil.rmtree(self.cwd, ignore_errors=True)
+        if self.folder:
+            self.folder.cleanup()
+            self.folder = None
 
 
 gemini = Gemini()
-atexit.register(gemini.close)
+atexit.register(gemini.stop)
+signal.signal(signal.SIGTERM, lambda *_: sys.exit())  # so atexit runs
 
 
 def text(message: str, error: bool = False) -> dict:
@@ -219,6 +232,8 @@ def show(as_text: bool) -> dict:
     state = gemini.state()
     if state == "missing":
         return text("agy isn't installed. Install it as references/sign-in.md says, then call this again.", True)
+    if state == "blocked":
+        return text(gemini.problem, True)
     if state == "in":
         gemini.check_accepted()
     if state == "in" and not gemini.refused:
