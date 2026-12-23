@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Council sign-in</title>
+<style>
+:root{color-scheme:light dark;
+--fg:var(--color-text-primary,light-dark(#232326,#ececee));--mut:var(--color-text-secondary,light-dark(#65656c,#a2a2aa));
+--line:color-mix(in srgb,var(--fg) 16%,transparent);--ok:light-dark(#18794e,#4cc38a);--bad:light-dark(#b42318,#ff8a80);
+--r:var(--border-radius-md,8px)}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0;background:transparent}
+body{font:14px/20px var(--font-sans,system-ui,sans-serif);color:var(--fg)}
+main{padding:16px 20px 14px}
+h1,h2{margin:0;font-size:14px;font-weight:600}h2{font-weight:400;color:var(--mut)}
+h1{margin-bottom:8px}
+.judge{display:grid;grid-template-columns:64px 1fr 260px;align-items:center;column-gap:12px;min-height:44px}
+.link{padding:0;border:0;background:none;font:inherit;color:var(--fg);font-weight:500;cursor:pointer;text-decoration:underline;text-decoration-color:var(--line);text-decoration-thickness:1.5px;text-underline-offset:4px;border-radius:3px}
+.link:hover{text-decoration-color:currentColor}
+.st{color:var(--mut)}.st.ok{color:var(--ok)}
+.field{display:flex;align-items:center;height:36px;border:1px solid var(--line);border-radius:var(--r)}
+.field:focus-within{border-color:var(--mut)}
+.field input{flex:1;min-width:0;height:100%;padding:0 12px;border:0;outline:0;background:none;color:inherit;font:inherit}
+.field input::placeholder{color:var(--mut);opacity:1}
+.field button{height:100%;padding:0 12px;border:0;background:none;color:var(--mut);font:inherit;cursor:pointer;border-radius:var(--r)}
+.field button:hover{color:var(--fg)}
+:focus-visible{outline:2px solid var(--color-ring-primary,currentColor);outline-offset:1px}
+.err{margin:6px 0 4px;color:var(--bad)}
+@media(max-width:520px){.judge{grid-template-columns:64px 1fr;padding:6px 0;row-gap:8px}.field{grid-column:1/-1}}
+</style></head>
+<body><main>
+<h1 id="title" role="status">Council sign-in</h1>
+<section class="judge"><h2>Gemini</h2>
+<div><a class="link" id="open" hidden>Sign in with Google</a><button class="link" id="renew" hidden>Get a new sign-in link</button><span class="st" id="st" role="status">Checking…</span></div>
+<form class="field" id="form" hidden><input id="code" aria-label="Code from Google" placeholder="Paste Google’s code" autocomplete="off" spellcheck="false"><button id="send" hidden>Submit</button></form>
+</section>
+<p class="err" id="err" role="alert" hidden></p>
+</main>
+<script>
+const $=id=>document.getElementById(id), pending=new Map();
+const DONE="I've signed in to Gemini for the council.";
+let nextId=0, view=null, busy="", title="", sent=false;
+
+// JSON-RPC with the app that holds the card (MCP Apps).
+const post=m=>parent.postMessage({jsonrpc:"2.0",...m},"*");
+const request=(method,params,ms=90000)=>new Promise((ok,no)=>{
+  const id=++nextId;pending.set(id,[ok,no]);post({id,method,params});
+  setTimeout(()=>{if(pending.delete(id))no(Error("The app didn't answer."))},ms)});
+async function tool(name,args={}){
+  const r=await request("tools/call",{name,arguments:args});
+  if(r.isError)throw Error(r.content?.[0]?.text||"The sign-in failed.");
+  return r.structuredContent}
+addEventListener("message",e=>{
+  if(e.source!==parent)return;
+  const m=e.data||{};
+  if(m.method&&m.id!==undefined){post({id:m.id,result:{}});return}
+  if(pending.has(m.id)){const[ok,no]=pending.get(m.id);pending.delete(m.id);
+    m.error?no(Error(m.error.message)):ok(m.result||{});return}
+  if(m.method==="ui/notifications/host-context-changed")theme(m.params)});
+function theme(c){
+  if(c?.theme)document.documentElement.style.colorScheme=c.theme;
+  for(const[k,v]of Object.entries(c?.styles?.variables||{}))if(v)document.documentElement.style.setProperty(k,v)}
+
+const fail=(t="")=>{$("err").hidden=!t;if($("err").textContent!==t)$("err").textContent=t};
+function draw(){
+  const s=view?.state, out=s==="out"&&!busy;
+  $("title").textContent=title||(s==="in"?"Council ready":s==="missing"?"Gemini isn’t installed yet":s==="blocked"?"Gemini’s sign-in needs fixing":s?"Sign in to start the council":"Council sign-in");
+  $("open").hidden=!(out&&view.url);if(view?.url)$("open").href=view.url;
+  $("renew").hidden=!(out&&!view.url);
+  $("form").hidden=!(out&&view.url);
+  $("send").hidden=!$("code").value.trim();
+  $("st").textContent=busy||(s==="in"?"Signed in":s==="missing"?"Not installed":s==="out"?"":view===null?"Checking…":"");
+  $("st").className=s==="in"&&!busy?"st ok":"st"}
+async function refresh(){
+  const now=await tool("council_signin_status");
+  if(now.problem)fail(now.problem);
+  else if(now.state==="in"||now.state!==view?.state||now.url!==view?.url)fail();
+  view=now;draw();
+  // Only the card the code went into reports back, however late the news comes,
+  // and not once it is signed out again: that code came to nothing.
+  if(now.state==="out")sent=false;
+  if(sent&&now.state==="in"){sent=false;tell()}}
+
+$("open").onclick=e=>{e.preventDefault();fail();
+  request("ui/open-link",{url:view.url}).then(r=>{if(r.isError)throw Error("the app refused it")})
+    .catch(x=>fail("The link didn't open: "+x.message))};
+$("renew").onclick=async()=>{busy="Getting a link…";fail();draw();
+  try{await tool("council_signin");await refresh()}catch(x){fail(x.message)}
+  busy="";draw()};
+$("code").oninput=draw;
+$("form").onsubmit=async e=>{e.preventDefault();
+  const code=$("code").value.trim();if(!code||busy)return;
+  busy="Checking code…";sent=true;fail();draw();
+  let problem="";
+  try{await tool("council_signin_submit",{code})}catch(x){problem=x.message}
+  // Declined means the code was never sent, so keep it to submit again.
+  const declined=/declined/i.test(problem);
+  if(declined)sent=false;else $("code").value="";
+  try{await refresh()}catch(x){problem=problem||x.message}
+  busy="";draw();
+  if(view?.state!=="in")fail(view?.problem||problem)};
+async function tell(){
+  const ask="Council ready. Tell Claude to carry on.";
+  try{const r=await request("ui/message",{role:"user",content:[{type:"text",text:DONE}]});
+    if(r.isError)title=ask;else if(r._keptInBox)title="Council ready. Send the message to carry on."}
+  catch{title=ask}
+  draw()}
+
+draw();
+new ResizeObserver(()=>post({method:"ui/notifications/size-changed",params:{width:document.documentElement.scrollWidth,height:Math.ceil(document.body.getBoundingClientRect().height)}})).observe(document.body);
+(async()=>{
+  try{const r=await request("ui/initialize",{protocolVersion:"2026-01-26",appInfo:{name:"council-signin",version:"1.0.0"},appCapabilities:{}},15000);
+    theme(r.hostContext);post({method:"ui/notifications/initialized"});await refresh()}
+  catch(x){view={};draw();fail(x.message)}
+  // Notices a sign-in finished elsewhere, or a link that has expired.
+  while(true){
+    await new Promise(r=>setTimeout(r,10000));
+    if(!document.hidden&&!busy&&view?.state!=="in")await refresh().catch(()=>{})}})();
+</script></body></html>
