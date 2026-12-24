@@ -33,7 +33,7 @@ Read both of these before writing anything for the notebook:
 
 Use the names in the research repo's `glossary.yaml`, with one name for each thing. If a new name for something turns up, add it as a synonym so that search finds it.
 
-The prose follows the user's Clear style (`~/.claude/output-styles/clear.md`), like your messages to them.
+The prose follows the style the user has set for your replies.
 
 The pages take their look from `style:functional-design`, through the build script. Show each result in whichever form makes it clearest. If one of the design kit's charts fits, a figure is just the arguments to that chart, and the comments in `charts.js` and `interp.js` explain them. If none fits, write a custom view, following the design skill's principles. `format.md` explains how.
 

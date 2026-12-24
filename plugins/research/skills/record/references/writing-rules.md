@@ -2,7 +2,7 @@
 
 A write-up is for the user, who may read it the day it's written or come back to it months later with the details forgotten. Either way they want to understand the result quickly, decide what to do about it, and be able to check that the experiment tested what it was meant to.
 
-The prose follows the user's Clear style, and beyond that how it reads is your judgement. A write-up differs from a message in one way: it carries its own evidence. It explains the method, the terms and the checks without waiting to be asked, because the reader may have nothing else to go on.
+The prose follows the style the user has set for your replies, and beyond that how it reads is your judgement. A write-up differs from a message in one way: it carries its own evidence. It explains the method, the terms and the checks without waiting to be asked, because the reader may have nothing else to go on.
 
 These are principles to think with, not a checklist. A small experiment won't need all of them, and an unusual one may need something they don't mention. `format.md` covers the file format, and `style:functional-design` covers how the page looks.
 
