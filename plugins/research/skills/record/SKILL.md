@@ -28,12 +28,12 @@ An experiment either tests a prediction (`mode: test`) or looks for patterns (`m
 
 Read both of these before writing anything for the notebook:
 
-- [references/writing-rules.md](references/writing-rules.md) says what makes a write-up easy to understand and to check, with examples of each kind of experiment. Follow the principles without copying the examples' wording.
+- [references/writing-rules.md](references/writing-rules.md) says what makes a write-up useful and easy to check, with a short example of each kind.
 - [references/format.md](references/format.md) is the file format. Follow it exactly, because the build reads it field by field. Quote prose fields in the front matter or write them as block scalars (`>-`), since YAML reads an unquoted `answer: No` as false.
 
 Use the names in the research repo's `glossary.yaml`, with one name for each thing. If a new name for something turns up, add it as a synonym so that search finds it.
 
-The prose follows the user's Clear style (`~/.claude/output-styles/clear.md`), like your messages to them. A write-up is read weeks later by someone who no longer has the details in mind, so write full sentences and explain a measure where it first appears.
+The prose follows the user's Clear style (`~/.claude/output-styles/clear.md`), like your messages to them.
 
 The pages take their look from `style:functional-design`, through the build script. Show each result in whichever form makes it clearest. If one of the design kit's charts fits, a figure is just the arguments to that chart, and the comments in `charts.js` and `interp.js` explain them. If none fits, write a custom view, following the design skill's principles. `format.md` explains how.
 
