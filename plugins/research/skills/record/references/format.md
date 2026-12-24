@@ -28,8 +28,9 @@ Folders and files whose names start with `.` or `_`, and a `README.md` in `threa
 
   ```yaml
   answer: >-
-    No. AUROC 0.54 on sandbagging (chance 0.50) vs 0.93 on held-out
-    instructed lies. 3 seeds.
+    No. The probe barely separates sandbagging from honest answers, with an
+    AUROC of 0.54 where chance is 0.50, vs 0.93 on held-out instructed lies.
+    All 3 seeds agree.
   ```
 
 - **Dates are ISO dates**, such as `2026-11-14`, in every date field. The build stops on any other form, such as `14 Nov`.
@@ -49,14 +50,14 @@ findings:                                         # current, superseded and retr
     strength: strong                              # strong | moderate | tentative
     date: 2026-11-14                              # date of its current status (written, raised, replaced, retracted)
     raised: true                                  # optional: true if `date` is when it was raised, not first written
-    claim: On harm-pressure lies, last-token readout reaches 0.79 macro-F1 vs 0.58 for mean-pool.
+    claim: On harm-pressure lies, the last-token readout reaches 0.79 macro-F1 vs 0.58 for mean-pool.
     short: Last-token beats pooling               # a few words, for indexes
     method: Linear probe at layer 16 of Llama 3.1 8B ...   # 1–3 sentences
     evidence:
       - { experiment: E-2026-11-12-agg-sweep, role: original }
       - { experiment: E-2026-11-14-agg-replicate, role: replication }
     figure: E-2026-11-12-agg-sweep/main           # optional: <experiment-id>/<fig name>
-    confidence: 3 seeds agree, and the gap replicates on the convincing-game set; ...
+    confidence: All 3 seeds agree, and the gap appears again on the convincing-game set. ...
     caveats: One model so far. The gap is smaller on convincing-game (0.71 vs 0.59).
     implication: Last-token is the default readout since 14 Nov. ...
     replaced_by: F-...                            # superseded only
@@ -78,7 +79,7 @@ history:                                          # changes of belief, each atta
 ---
 ```
 
-A history line reads "status change: gist". The notebook sets the part up to the first full stop or colon in bold.
+A history line reads "what changed. Why, or what follows." The notebook sets the part up to the first full stop or colon in bold.
 
 ## experiments/<experiment-id>/README.md
 
@@ -94,7 +95,9 @@ date: 2026-11-12                                  # when it was planned; matches
 started: 2026-11-12                               # optional: when it started running, for "Running since" and "Run"
 short: the readout sweep                          # one short name, used in every sentence that mentions it
 question: Does reading the probe at the last token beat pooling on harm-pressure lies?
-answer: Yes. Macro-F1 0.79 (0.77–0.81) for last-token vs 0.58 (0.55–0.61) for mean-pool. 3 seeds.
+answer: >-
+  Yes. Reading the last token gives a macro-F1 of 0.79 (0.77 to 0.81 over 3
+  seeds) vs 0.58 (0.55 to 0.61) for mean-pool.
                                                   # explore mode: what was seen, in a sentence or two
 prediction:                                       # test mode only, written before the run
   text: Last-token beats mean-pool by at least 0.05 macro-F1.
@@ -131,7 +134,7 @@ Prose fields in the front matter and the write-up are Markdown.
 
 - **Links** to other pages are hash links: `[the readout sweep](#E-2026-11-12-agg-sweep)`, `#F-<id>` for a finding, `#Q-<id>` for a next step, `#t-<thread-id>` for a thread. The build fails on a link to anything that doesn't exist.
 - **Tokens** go in backticks with their leading space kept, as `` ` Austin` ``. A code span that starts or ends with a space is set as a token; any other code span is set as code.
-- **Verdicts:** a test's answer that opens with Yes, No, Partly, Not yet or No answer, followed by a full stop, comma or colon, has that verdict set in bold.
+- **Verdicts:** a test's answer that opens with Yes, No, Partly or No answer, followed by a full stop, comma or colon, has that verdict set in bold.
 
 ## experiments/<id>/figs/<name>.json
 
