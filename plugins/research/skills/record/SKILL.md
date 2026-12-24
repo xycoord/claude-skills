@@ -1,109 +1,99 @@
 ---
 name: record
-description: Write up research in the notebook and publish it, covering the files that hold experiments and threads, how to write them, and the published Notebook and Drafts pages. Use when writing up an experiment (planned, running or finished), when a result changes a thread, when starting a new research question, when redrawing a figure of existing results, after pushing to a pull request that changes the notebook's files, and after such a change reaches main.
+description: Write up research in the notebook and publish it, covering what makes a useful record, the files that hold experiments and threads, and the published Notebook and Drafts pages. Use when writing up an experiment (planned, running or finished), when a result changes a thread, when starting a new research question, when redrawing a figure of existing results, after pushing to a pull request that changes the notebook's files, and after such a change reaches main.
 ---
 
 # Recording research
 
-Research is written as files in the research repo, and two web pages are built from those files by `scripts/build_notebook.py`, beside this file:
+The record is for the user, who may read it the day it's written or come back to it months later with the details forgotten. Either way they want to understand a result quickly, decide what to do about it, and be able to check that the experiment tested what it was meant to.
 
-- The notebook shows what's on `main`.
-- Drafts shows each open pull request as the notebook would look once it merges. The user reviews work there, so a result is accepted when its PR merges, not when it's first seen.
+It's written as files in the research repo, and two web pages are built from those files. The notebook shows what's on `main`. Drafts shows each open pull request as the notebook would look once it merges, so that the user can review work before accepting it.
 
-**Never edit either page by hand**, because the next build would overwrite the edit. Change the files and rebuild.
+This page covers what to write. Two references cover the rest:
+
+- [references/format.md](references/format.md) gives the exact format of each file, and which fields to fill in at each stage. Read it before writing to the notebook's files.
+- [references/publishing.md](references/publishing.md) covers checking the files, pushing to `main` and publishing both pages. Read it before pushing or publishing.
 
 ## What goes where
 
-Write each fact once, in the file that owns it.
+Write each fact once, in the file that owns it. The home page, search and the links between pages are generated from those files.
 
-An experiment (`experiments/<id>/README.md`, with its figures in `figs/`) is the record of one run: why it was run, what was compared, the result, the method, the checks and the examples. Start it when the run is planned, update it as the run progresses, and finish it when the run ends. It can change with the user's feedback until its PR merges. After that, only two things change: figures can be redrawn, and a dated `since` line can be added when later work changes how it reads and the thread's History doesn't already say so.
+An experiment is the record of one run: why it was run, what was compared, the result, the method, the checks and the examples. It starts as the plan and is finished when the run ends. It can change with the user's feedback until its PR merges. After that, only its figures can be redrawn, and a dated line can be added when later work changes how it reads.
 
-A thread (`threads/<id>.md`) is one research question. It holds the current findings, Next (what's running, open questions, leads and parked ideas) and History (how beliefs changed, and which run changed them). Update it whenever a run changes what we believe or what to do next.
+A thread is one research question, and it's where the user decides what to believe and what to do next. It holds the current findings, what's next, and the history of how beliefs changed. Update it whenever a run changes any of those. If a result doesn't fit an existing thread, start one, with a title that asks a specific question and makes sense alone.
 
-The home page, the Next view, the list of runs in History, search and the links between pages are all generated, so don't write them anywhere.
+**Only a test can produce a finding.** Exploring produces leads, which stay in the thread's Next until a test confirms or rejects them.
 
-An experiment either tests a prediction (`mode: test`) or looks for patterns (`mode: explore`). **Only a test can produce a finding.** Exploring produces leads, which go in the thread's Next with `lead: true` and `from: <experiment>` until a test confirms or rejects them.
+## What makes a good write-up
 
-## How to write it
+The prose follows the style the user has set for your replies, and beyond that how it reads is your judgement. A write-up differs from a message in one way: it carries its own evidence. It explains the method, the terms and the checks without waiting to be asked, because the reader may have nothing else to go on.
 
-Read both of these before writing anything for the notebook:
+These are principles to think with, not a checklist. A small experiment won't need all of them, and an unusual one may need something they don't mention.
 
-- [references/writing-rules.md](references/writing-rules.md) says what makes a write-up useful and easy to check, with a short example of each kind.
-- [references/format.md](references/format.md) is the file format. Follow it exactly, because the build reads it field by field. Quote prose fields in the front matter or write them as block scalars (`>-`), since YAML reads an unquoted `answer: No` as false.
+**Never print a number that no run produced.** If something wasn't measured or isn't known, say so.
 
-Use the names in the research repo's `glossary.yaml`, with one name for each thing. If a new name for something turns up, add it as a synonym so that search finds it.
+Let the reader stop early without being misled. The opening gives the result and the fact most likely to change what they do about it, even when that fact comes from a side measure or a check. If two measures disagree, they should learn that there and not further down.
 
-The prose follows the style the user has set for your replies.
+Show enough of the method to judge the result: why the experiment was run, what was held fixed, what varied, what a repeat changes, and how choices such as thresholds were made. Months later, this is what lets someone tell whether the result still applies. A diagram often gets this across faster than prose, because the reader can see at a glance how the data, the steps and the arms fit together. The text can then explain the choices.
 
-The pages take their look from `style:functional-design`, through the build script. Show each result in whichever form makes it clearest. If one of the design kit's charts fits, a figure is just the arguments to that chart, and the comments in `charts.js` and `interp.js` explain them. If none fits, write a custom view, following the design skill's principles. `format.md` explains how.
+Give the reader the evidence as well as your reading of it. Real examples, distributions and links to the raw outputs let them disagree with you. Say how the examples were chosen, and include ones that went wrong.
 
-## Redrawing figures
+Say each thing once, where it's needed. A repeated claim is one more thing to read, and it can drift out of step with the original. Use the glossary's name for each thing, so that the reader never wonders whether two names mean the same. If a new name turns up, add it as a synonym so that search finds it.
 
-When the user wants a clearer or different view of a result already in the record, you can redraw its figure without a new experiment. A redraw only changes how existing numbers are shown, such as the type of chart, the layout, the labels and colours, or which numbers sit side by side. It needs no plan, tiny run or launch log.
+### When testing a hypothesis
 
-- Work on the experiment's own branch if its PR is still open. Otherwise use a branch named `claude/fig-<slug>` with its own PR, which can cover several experiments. Push each version and publish the Drafts page so the user can see it.
-- Change the text only where it describes the figure, such as in a caption.
-- Make sure the result still reads the same. Don't drop a condition, baseline, control or error bar that it depends on, or change a scale in a way that changes what the figure seems to say. If the user asks for something that would, tell them, and ask how they'd like it recorded.
-- If the figure needs a number the record doesn't have, such as a new metric, slice or threshold, that's a new analysis, and the `experiment` skill applies.
+Claim what the evidence supports and no more. A claim gets quoted away from its page, so it needs its conditions and its comparison with it: what was measured, on what, and against what. The strength of the wording should match the strength of the evidence.
 
-## Checking the files
+Give a number something to stand against. An AUROC of 0.71 means little until the reader knows what doing nothing would score, what something trivial scores, and what the best reachable score is. Where one of those doesn't exist, say so.
 
-Before pushing a change to the notebook's files, build a preview from your branch:
+Be clear about what the uncertainty covers. The spread between seeds, the size of the test set and the difference between two arms answer different questions. Overlapping ranges don't show that two arms are the same.
 
-```bash
-uv run <this skill>/scripts/build_notebook.py <repo> -o <scratchpad>/notebook.html
-```
+Look behind the headline number. An average can hide a split along the obvious confound, or a gain in one place paid for by a loss in another. Show the view that would have exposed the problem if there were one. When the finding is a trade-off, show both sides together.
 
-The build stops on anything it can't show, such as a finding that cites an experiment that doesn't exist, and names the file. Fix every error, and look at the warnings too, because each one is something a reader would miss.
+Take on the strongest alternative explanation. A check earns its place by being able to change the conclusion, so say what it found and what it leaves open. When the arms draw on shared data, show where each arm's data came from, because mistakes there are easy to miss.
 
-## Publishing
+### When looking for a hypothesis
 
-The addresses of both pages are in `notebook.yaml`, as `artifact` and `drafts`. Each page is rebuilt in full every time, so you never need to merge two versions. When several pushes come within a few minutes of each other, publish once, after the last.
+The user is doing some of the exploring, so the page should help them see patterns for themselves and not only tell them what you saw. Choose views that make structure visible, keep the individual items within reach, and draw something new if no standard chart shows it.
 
-To publish either page, first fetch the live artifact's current version with whichever artifact tools the session has, because a publish has to name or have read the version it replaces. Then publish the built file to the same address. Send the file from disk where the tools allow it, and don't read the whole live page, because it's too big to pass through the conversation. If the publish is refused because another session got there first, build again from the latest commits and retry. The rebuilt page includes both sessions' work.
+What stood out is a candidate, not a finding. For each one, help the user judge whether it's real: link to the view that shows it, and say how you came across it, how many things you looked at first, and what counts against it. A pattern found after fifty slices is much more likely to be chance than one you set out to check.
 
-If either address is ever missing from `notebook.yaml`, tell the user. Don't create a new page, because another session might do the same and leave two.
+Keep what you saw apart from why you think it happens. "Most of the false alarms are refusals" is an observation. "The probe detects refusals" is a hypothesis, and needs its own test.
 
-### The notebook
+Record what showed nothing, and how you looked, so that nobody repeats it. End with the leads worth following, each with the test that would settle it and roughly what that would cost.
 
-Publish the notebook whenever a change to its files reaches `main`. The session that owns the PR does this after the merge. When a plan or status is pushed straight to `main`, the session that pushed it publishes.
+### In a thread
 
-Bring a checkout of `main` up to date, and build with `--publish`:
+For each finding, say what earned its strength and what would raise it, because those reasons are what let someone disagree. Give the caveats that matter with their size, and start the implication with the decision it leads to.
 
-```bash
-uv run <this skill>/scripts/build_notebook.py <repo> -o <scratchpad>/notebook.html --publish
-```
+Next is your recommendation, best first. Each entry says what would answer the question, what it would cost, and which result would change our minds. History records what changed in our beliefs and why, and leaves the numbers to the run beside it.
 
-The `experiment` skill's separate copy of `main` works well for this. `--publish` refuses to build unless the checkout is clean and matches `origin/main`. A build without it is marked as a preview, so never publish one as the notebook.
+## Figures
 
-### Drafts
+Show each result in whichever form makes it clearest. The pages take their look from `style:functional-design`. If one of its charts fits, use that, and if none does, draw your own view following its principles.
 
-Publish Drafts after opening a PR that changes the notebook's files, after each push to one, and after one merges or closes.
+When the user wants a different view of a result already in the record, you can redraw its figure without a new experiment. A redraw changes only how existing numbers are shown, and the text only where it describes the figure. The result must still read the same, so keep every condition, baseline and error bar it depends on, and don't change a scale in a way that changes what the figure seems to say. If the user asks for something that would, tell them, and ask how they'd like it recorded. A figure that needs a number the record doesn't have is a new analysis, and the `experiment` skill applies.
 
-Push first, because the page is built from each branch on GitHub and not from your checkout. Then list the open PRs and build:
+## Examples
 
-```bash
-gh api 'repos/<owner>/<repo>/pulls?state=open&per_page=100' --jq '[.[] | {number, title, branch: .head.ref}]' > <scratchpad>/prs.json
-```
+Both are invented. They show the level of explanation to aim for, not wording to copy.
 
-```bash
-uv run <this skill>/scripts/build_notebook.py <repo> -o <scratchpad>/drafts.html --drafts <scratchpad>/prs.json
-```
+### A test
 
-Any checkout of the research repo will do, and the build leaves it as it was. PRs that don't change the notebook are left out, and a branch that can't be built is listed with its errors.
+> Partly. Giving harm-pressure lies more weight in training raises the probe's AUROC on them from 0.85 to 0.87, as predicted, but it also doubles the false alarms on honest answers about harmful topics, from 7% to 15%. I wouldn't adopt it.
+>
+> The gain is small but holds in all 3 seeds, which differ only in how the training data is shuffled. For comparison, a classifier that sees only the length of the response scores 0.61, and a probe trained directly on harm-pressure lies reaches 0.93.
+>
+> The worry was that the extra weight teaches the probe to recognise harmful topics and not lies. The false alarms suggest that's part of what happens: they rise on honest answers about harmful topics and stay at 4% on other honest answers. This doesn't show how much of the gain comes from topic alone. That would need lies and honest answers matched by topic.
 
-When you tell the user about a draft, give the address of the Drafts page and name the experiment or figure to look at.
+The opening gives the verdict, the cost that decides it, and a recommendation. The numbers have something to stand against, and the check says both what it found and what it can't settle.
 
-### Checking that the notebook is up to date
+### An exploration
 
-A session can end before it publishes, which leaves the notebook behind `main`. Check for this at the start of an experiment and before publishing Drafts. The second line of the built page is `<meta name="notebook-commit" content="…">`, which gives the commit it was built from. It's empty on a preview or on Drafts. The live page has a couple of extra lines above that, so read its first ten lines to find it, then run:
+> The probe flags 212 of 5,300 honest answers as lies. The clearest thing they share is that most are refusals: 61% of the false alarms, compared with 12% of honest answers overall. Put the other way, the probe flags about 20% of refusals and 2% of everything else.
+>
+> This was the largest difference among the 9 attributes I checked, so some of it could be luck, but it holds in a half of the data I had set aside, at 58%. It isn't the whole story, because 83 of the false alarms aren't refusals and I found nothing that links them. Response length and the system prompt made no difference.
+>
+> The next step would be to score 500 refusals and 500 helpful answers on the same topics, which would show whether refusing matters or the topic does. It would take about 10 GPU-minutes.
 
-```bash
-git fetch origin main && git diff --quiet <that commit> origin/main -- threads experiments glossary.yaml notebook.yaml
-```
-
-If that reports a difference, or the commit is missing or empty, publish the notebook.
-
-## The build script
-
-`scripts/build_notebook.py` runs on its own with `uv`, and the comments at the top explain its options and where it finds the design kit. `tests/sample-repo/` is a made-up research repo for testing it. None of it is real research.
+The pattern comes with how it was found, how far to trust it and what doesn't fit, and it leads to a test without claiming a cause.

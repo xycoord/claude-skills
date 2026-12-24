@@ -125,6 +125,13 @@ Any section may be missing. The opening (the answer, or what was seen) comes fro
 
 `since` is for changes the thread's History doesn't already say, because History lines that bear on a run reach its page by themselves.
 
+### What to fill in at each stage
+
+- Planned: everything known before the run, with `status: planned`. Leave out `answer`, `held`, `how`, `commit`, `results` and `cost_usd`. In the thread, add `experiment: <id>` to the experiment's Next entry, adding the entry if there isn't one, and keep it `state: open`. A new thread begins with only `id`, `title` and `next`. Add any new term to the glossary. An amendment before the real run is a dated line in `amended`, with the plan edited to match.
+- Running, for a run of more than about ten minutes: `status: running`, `started` and `pr`, and `state: running` on the Next entry. A shorter run stays planned until it's written up.
+- Done: `status: done`, `answer`, `commit` (the one that ran), `results`, `cost_usd` (the total from the launch log) and `rerun`. A test's answer opens with Yes, No, Partly or No answer, the last for a run that couldn't tell. `held` says whether the prediction held, and `how` explains it. For No answer, leave `held` out and say why in `how`. Check that `prediction.text` and `written` still match the plan's commit on `main`. In the thread, update the findings and History, remove the experiment's Next entry if the result answers it or reopen it without the experiment if it doesn't, and add what should come next. A lead from an exploration has `lead: true` and `from: <id>`.
+- Abandoned before anything was launched: `status: abandoned` and a one-line `answer` saying why, pushed to `main`, with the experiment taken off its Next entry. If anything was launched, write it up through the PR like any other experiment.
+
 ## Text in either file
 
 Prose fields in the front matter and the write-up are Markdown.
