@@ -33,13 +33,9 @@ How much freedom you have depends on the request. When the user has specified th
 
 Run the smallest version that could change the user's mind, using the smallest model and dataset on which the question still means something.
 
-Run it in the session if the computing should take no more than about ten minutes on CPU, not counting downloads, and it fits in the session's memory. That covers small models, fitting probes, plotting, and analysis of results or weights already on Hugging Face. Use a GPU pod for anything bigger, even a cheap one. Choose the GPU that costs least for the whole run, setup included, among those that fit the model, starting from the advice in the `compute` skill. If your first choice is out of stock, try several other types and data centres before falling back to CPU.
+Run it in the session if the computing should take no more than about ten minutes on CPU, not counting downloads, and it fits in the session's memory. Otherwise use a GPU pod, chosen as the `compute` skill describes. If your first choice is out of stock, try others before falling back to CPU.
 
-Use whichever libraries suit the work, and add any the repo lacks with `uv add`. Write code that makes good use of the machine from the start:
-
-- **Batch the work.** Train seeds and conditions together where you can, instead of looping over them, and keep inner loops vectorised.
-- **Keep data where it's used.** Moving memory is often the real cost. On a GPU, avoid `.item()`, `.cpu()`, NumPy conversions and printing inside loops, because each one makes the program wait for the GPU. Avoid needless copies and dtype conversions, and write into preallocated outputs.
-- **Turn on the settings that cost little or nothing.** Examples are `torch.set_float32_matmul_precision("high")`, bf16 autocast, inference mode for forward passes, `torch.compile` or `jax.jit` for code that runs many times, and data loaders with workers and pinned memory. Lower precision can push a result past a tight tolerance, so say in the plan which settings you use.
+Use whichever libraries suit the work, and add any the repo lacks with `uv add`. Write code that makes good use of the machine from the start, especially by batching seeds and conditions together and by not moving data off the GPU inside loops. If you use lower precision, say so in the plan, because it can push a result past a tight tolerance.
 
 ## 4. Write the plan
 
@@ -88,7 +84,7 @@ Record each amendment as a dated line in the front matter's `amended` list, edit
 
 Build a preview of the notebook to catch format errors, as the `record` skill describes. Stage the files by path, and check with `git diff --cached --stat origin/main` that you're only pushing files `CLAUDE.md` allows straight onto `main`. Commit, push with `git push origin HEAD:main`, and publish the notebook. The time of this commit is the evidence that the prediction came first, so don't run an experiment whose plan isn't on `main`.
 
-If the push is rejected because `main` has moved, fetch, rebase onto `origin/main`, check again that nobody else has planned the same experiment, and push again. Never force-push `main`. If the push is refused outright, stop and tell the user.
+If `main` has moved, rebase onto it, check again that nobody else has planned the same experiment, and push again. Never force-push `main`. If the push is refused outright, stop and tell the user.
 
 ## 6. Ask before spending much
 
@@ -116,7 +112,7 @@ First run a tiny version that takes about a minute at most, in the session where
 
 The tiny run shows that the code works. It says nothing about the result. Check that:
 
-- it runs from start to finish, its outputs have the right shapes and ranges, and every file it should write is there;
+- it runs from start to finish and writes every file it should;
 - a case with a known answer gets that answer;
 - 10 to 20 raw items look right when you read their inputs and outputs yourself. An item is whatever the result is made of, such as a prompt and its response, a synthetic input or a trained model;
 - for activations, the token positions and chat template are right, attaching the hooks doesn't change the model's outputs, the lens at the final layer reproduces the model's own output, and the splits follow the plan.
@@ -127,9 +123,7 @@ Check the token positions and chat template with the real model's tokenizer, whi
 
 Time the tiny run and scale it up by steps, seeds, conditions and model size. Estimate peak memory in the same way, because a run that goes through several large models can run out of memory near the end. The estimate only carries over when the model and machine are the same.
 
-If the real run would compute for more than about ten minutes on CPU, make it smaller or move it to a GPU before launching. You could use fewer steps where the loss has already levelled off, a smaller batch, or fewer conditions. If you need to know how many steps training takes, find out with a short separate run on the slowest condition alone. Record the change as an amendment, leaving the prediction and decision rule as they are.
-
-Only optimise what a profile shows is taking most of the time, and stop once the run is short enough. Ten minutes spent speeding up something that isn't the bottleneck costs more than it saves.
+If the real run would compute for more than about ten minutes on CPU, make it smaller or move it to a GPU before launching. To find out how many steps training needs, do a short separate run on the slowest condition alone. Record the change as an amendment, leaving the prediction and decision rule as they are. Don't spend longer speeding up the code than the speed-up will save.
 
 Then work out the cost again, and go back to *Ask before spending much* if it now needs a yes.
 

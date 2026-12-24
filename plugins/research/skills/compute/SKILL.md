@@ -33,18 +33,11 @@ Ask the user before going over the budget. Check `get-balance` too, and ask if t
 
 ## Where to run the work
 
-**Do CPU work in the cloud session by default.** It has 4 cores, 16 GB of memory and about 30 GB of disk, which is plenty for fitting probes, analysis and plots. Use a CPU pod (`cpu: {id: cpu3c, vcpuCount: 2}`, $0.06 an hour) only when the work needs more memory or disk than that, or has to keep running after the session may have gone idle.
+**CPU work goes in the cloud session by default.** A CPU pod (`cpu: {id: cpu3c, vcpuCount: 2}`, $0.06 an hour) is for work that won't fit there or needs to outlast it.
 
-**Work out the memory first.** Weights in bf16 take about 2 GB per billion parameters. A 70B model therefore needs about 150 GB of GPU memory, and about 140 GB of disk for the weights alone.
+**Choosing a GPU.** The user wants compute to be cost-efficient, judged by the cost of the whole run and not the hourly price. They don't want an awkward implementation to save a little money, so pay somewhat more when it avoids splitting a model across cards, fighting library support or rewriting working code. Check live prices and stock before deciding. Newer cards can be good value but may have patchy library support: the RTX PRO 6000 has caused trouble with vLLM and SGLang, so try the exact model briefly before committing to a long run. Avoid MIG slices, which can't report their own memory.
 
-**Then choose the GPU.** This advice is a starting point, based on prices in December 2026 and other people's reports, not on our own benchmarks.
-
-- Prefer an A100 for extracting activations and training probes.
-- Consider an RTX PRO 6000 for a job on a single GPU that needs up to 96 GB. If it uses vLLM or SGLang, test the exact model briefly first, because some quantised formats and newer architectures have failed on this card.
-- Use H100s or H200s when a model is split across several GPUs, because the RTX PRO 6000 has no NVLink.
-- Avoid MIG slices (`… MIG 1g.24gb`). They're a fraction of a card and can't report their own memory.
-
-**Check what's in stock before creating a pod**, with `list-gpu-types` and `AVAILABILITY`, or with `get-capacity`. Stock changes quickly. "No instances available" means there's no capacity, not that the request was wrong, so try the next few suitable GPU types and data centres. Several tries are normal.
+**Stock changes quickly.** "No instances available" means there's no capacity, not that the request was wrong. Needing several tries across GPU types and data centres is normal.
 
 ## A development pod, for work you're supervising
 
