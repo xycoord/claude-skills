@@ -33,7 +33,7 @@ How much freedom you have depends on the request. When the user has specified th
 
 Run the smallest version that could change the user's mind, using the smallest model and dataset on which the question still means something.
 
-Run it in the session if the computing should take no more than about ten minutes on CPU, not counting downloads, and it fits in the session's memory. Otherwise use a GPU pod, chosen as the `compute` skill describes. If your first choice is out of stock, try others before falling back to CPU, and if you do fall back, size the run for CPU.
+Run it in the session if the computing should take no more than about ten minutes on CPU, not counting downloads, and it fits in the session's memory. Otherwise use a pod, chosen as the `compute` skill describes. That usually means a GPU pod, or a cheap CPU pod if a GPU wouldn't help. If your first choice of GPU is out of stock, try others before falling back to CPU, and if you do fall back, size the run for CPU.
 
 Use whichever libraries suit the work, and add any the repo lacks with `uv add`. Write code that makes good use of the machine from the start, especially by batching seeds and conditions together and by not moving data off the GPU inside loops. If you use lower precision, say so in the plan, because it can push a result past a tight tolerance.
 
@@ -84,7 +84,7 @@ Record each amendment as a dated line in the front matter's `amended` list, edit
 
 Build a preview of the notebook to catch format errors, as the `record` skill describes. Stage the files by path, and check with `git diff --cached --stat origin/main` that you're only pushing files `CLAUDE.md` allows straight onto `main`. Commit, push with `git push origin HEAD:main`, and publish the notebook. The time of this commit is the evidence that the prediction came first, so **don't run an experiment whose plan isn't on `main`**.
 
-If `main` has moved, rebase onto it, check again that nobody else has planned the same experiment, and push again. Never force-push `main`. If the push is refused outright, stop and tell the user.
+If `main` has moved, fetch, rebase onto `origin/main`, check again that nobody else has planned the same experiment, and push again. Never force-push `main`. If the push is refused outright, stop and tell the user.
 
 ## 6. Ask before spending much
 
@@ -94,9 +94,9 @@ You can go ahead without asking when the experiment's worst case is under $5. Th
 
 - The worst case is $5 or more.
 - Two launches have already failed, and this would be another. A launch failed if it created a pod and didn't deliver usable results.
-- The launch would take the day over the budget in `CLAUDE.md`, or the Runpod balance wouldn't cover the worst case of everything running.
+- The launch would take the day over the budget in `CLAUDE.md`, or the Runpod balance wouldn't cover the worst case of this launch and everything already running.
 
-To ask, send a push notification with the question, the most you might spend (the plan's worst case plus one relaunch) and a link to the plan on GitHub, then end the turn. Only the user's reply in this session counts as a yes. A PR comment doesn't, because code running on a pod can post comments from the user's account. A yes covers spending up to the amount you asked for, so you only need to ask again to go over it.
+To ask, send a push notification with the question, the most you might spend (the plan's worst case plus one relaunch), the hourly price and a link to the plan on GitHub, then end the turn. Only the user's reply in this session counts as a yes. A comment on the PR or the Drafts page doesn't. Code running on a pod can post PR comments from the user's account. A yes covers spending up to the amount you asked for, so you only need to ask again to go over it.
 
 If the user says no and nothing has been launched, abandon the experiment as described at the end of *Write it up*. If something has been launched, write it up through the PR instead. If they suggest a change, such as a cheaper GPU or fewer seeds, amend the plan and come back to this step.
 
@@ -123,7 +123,7 @@ Check the token positions and chat template with the real model's tokenizer, whi
 
 Time the tiny run and scale it up by steps, seeds, conditions and model size. Check peak memory too, especially if the run loads several large models or keeps outputs across conditions, because it can run out near the end. The time estimate only carries over when the model and machine are the same.
 
-If the real run would compute for more than about ten minutes on CPU, make it smaller or move it to a GPU before launching. To find out how many steps training needs, do a short separate run on the slowest condition alone. Record the change as an amendment, leaving the prediction and decision rule as they are. If the code itself is slow, profile it before optimising, speed up only what takes most of the time, and don't spend longer on that than it will save.
+If the real run would compute for more than about ten minutes on CPU, make it smaller or move it to a pod before launching. To find out how many steps training needs, do a short separate run on the slowest condition alone. Record the change as an amendment, leaving the prediction and decision rule as they are. If the code itself is slow, profile it before optimising, speed up only what takes most of the time, and don't spend longer on that than it will save.
 
 Then work out the cost again, and go back to *Ask before spending much* if it now needs a yes.
 
@@ -163,7 +163,7 @@ If the experiment is abandoned before anything was launched, record that on `mai
 
 ## 11. Show it to the user and revise it
 
-Check that no `claude-` pod, endpoint or volume from this experiment is still there. Then send a push notification and end the turn with a short message: what the result was and how far to trust it, links to the Drafts page and the PR, and what you'd do next.
+If the experiment used Runpod, check that no `claude-` pod, endpoint or volume from it is still there. Then send a push notification and end the turn with a short message: what the result was and how far to trust it, links to the Drafts page and the PR, and what you'd do next.
 
 The user will often come back with changes, either in this session or as comments on the Drafts page, which you can read with the artifact comment tools. For each round, commit, push, publish the Drafts page, and say briefly what changed. The PR stays ready throughout, and the user merges it when they're happy.
 

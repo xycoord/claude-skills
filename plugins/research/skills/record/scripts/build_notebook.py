@@ -28,7 +28,7 @@ changes listed first. prs.json lists the open pull requests as
 
 The page's second line names the commit it was built from, in a meta tag called
 notebook-commit, so a session can tell whether the published page is behind main
-by reading only its first few lines. It's empty on a preview and on the Drafts page,
+by reading only its first ten lines (the publisher adds a couple above it). It's empty on a preview and on the Drafts page,
 so neither can pass for the published notebook.
 
 The kit (base.css, base.js, charts.js, interp.js) is found in this order:

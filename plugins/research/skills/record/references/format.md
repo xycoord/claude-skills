@@ -73,7 +73,7 @@ next:                                             # what's running, open leads a
     settles: No gap there would narrow the finding to Llama.   # optional
     lead: false                                   # true if it came from exploration (an untested pattern)
     from: E-2026-11-18-false-alarms               # optional: the experiment a lead came from; it's listed under that page's Leads
-    parked: too costly (about 12 GPU-hours)       # parked only: why, and what would bring it back
+    parked: it would take about 12 GPU-hours, so it comes back if the 8B result holds   # parked only: why, and what would bring it back
 history:                                          # changes of belief, each attached to the run that caused it
   - { experiment: E-2026-11-14-agg-replicate, date: 2026-11-14, line: "Raised to strong. Last-token became the default readout." }
 ---
@@ -110,9 +110,9 @@ results: [runs/claude-agg-sweep-1, runs/claude-agg-sweep-2]   # paths in the HF 
 cost_usd: 3.80
 rerun: uv run probes/readout_sweep.py -c configs/E-2026-11-12-agg-sweep.yaml
 since:                                            # dated lines added when later work changes how this reads
-  - { date: 2026-11-14, line: "Replicated on convincing-game, with a smaller gap." }
+  - { date: 2026-11-14, line: "The result was replicated on convincing-game, with a smaller gap." }
 amended:                                          # changes to the plan made before the real run, each dated; shown at the end of Method
-  - { date: 2026-11-11, line: "Added max-pool as a third readout." }
+  - { date: 2026-11-11, line: "Max-pool was added as a third readout." }
 ---
 ```
 
@@ -141,7 +141,7 @@ Prose fields in the front matter and the write-up are Markdown.
 A figure is the arguments of one call into the design kit (`style:functional-design`: charts.js and interp.js), plus a title and caption, or a custom view when no kit view fits. It's placed in the write-up by a line of its own, `::fig <name>`.
 
 ```json
-{ "view": "dotChart", "title": "Macro-F1 by readout", "caption": "Harm-pressure v2 test set, n = 1,180. Mean and range of 3 seeds.",
+{ "view": "dotChart", "title": "Macro-F1 by readout", "caption": "Each dot is the mean of 3 seeds on the 1,180 responses in the harm-pressure v2 test set, and the bar shows their range.",
   "options": { "metric": "Macro-F1", "from": 0.4, "to": 1, "lines": [{"v": 0.5, "label": "chance"}],
                "rows": [{"label": "Last-token", "v": 0.79, "lo": 0.77, "hi": 0.81, "c": 1}],
                "refs": [{"label": "Shuffled labels", "v": 0.50, "lo": 0.49, "hi": 0.51}] } }

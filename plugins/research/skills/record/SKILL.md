@@ -96,7 +96,7 @@ When you tell the user about a draft, give the address of the Drafts page and na
 
 ### Checking that the notebook is up to date
 
-A session can end before it publishes, which leaves the notebook behind `main`. Check for this at the start of an experiment and before publishing Drafts. The second line of the built page is `<meta name="notebook-commit" content="…">`, which gives the commit it was built from. It's empty on a preview or on Drafts. Read only the first few lines of the live notebook to find it, then run:
+A session can end before it publishes, which leaves the notebook behind `main`. Check for this at the start of an experiment and before publishing Drafts. The second line of the built page is `<meta name="notebook-commit" content="…">`, which gives the commit it was built from. It's empty on a preview or on Drafts. The live page has a couple of extra lines above that, so read its first ten lines to find it, then run:
 
 ```bash
 git fetch origin main && git diff --quiet <that commit> origin/main -- threads experiments glossary.yaml notebook.yaml

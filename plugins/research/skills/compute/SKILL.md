@@ -19,7 +19,7 @@ Stay within the budget. The repo's `CLAUDE.md` gives a soft daily budget. Before
 - what the pods still running could cost;
 - the worst case for this launch. A job's pod can live for `MAX_HOURS`, plus 1 hour, plus `RESCUE_MINUTES`, which is 120 unless you set it. Shorten that on expensive pods.
 
-Ask the user before going over the budget. Check `get-balance` too, and ask if the balance wouldn't cover the worst case of everything running, because every pod stops when it reaches $0. Give the hourly price whenever you ask for approval. For a launch that doesn't need approval, record the price in the PR's launch log, or in your final message if there is no PR, so that you don't interrupt the user.
+Ask the user before going over the budget. Check `get-balance` too, and ask if the balance wouldn't cover the worst case of this launch and everything already running, because every pod stops when it reaches $0. Give the hourly price whenever you ask for approval. For a launch that doesn't need approval, record the price in the PR's launch log, or in your final message if there is no PR, so that you don't interrupt the user.
 
 Name everything you create `claude-…`, and leave project details out of the name, because Runpod can see it.
 
