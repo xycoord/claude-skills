@@ -28,7 +28,8 @@ changes listed first. prs.json lists the open pull requests as
 
 The page's second line names the commit it was built from, in a meta tag called
 notebook-commit, so a session can tell whether the published page is behind main
-by reading only its first few lines. It's empty on the Drafts page.
+by reading only its first few lines. It's empty on a preview and on the Drafts page,
+so neither can pass for the published notebook.
 
 The kit (base.css, base.js, charts.js, interp.js) is found in this order:
   1. the folder named by the FD_KIT environment variable;
@@ -889,7 +890,7 @@ def collect(root: Path, src, views=""):
 def page_html(kit, data, custom):
     # Every < in the data is written as <, so nothing in a file can end the script tag or open a comment in it.
     blob = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
-    parts = {"TITLE": html.escape(data["title"]), "COMMIT": html.escape(data["source"].get("commit") or ""), "BASECSS": kit["base.css"], "CSS": CSS, "DATA": blob,
+    parts = {"TITLE": html.escape(data["title"]), "COMMIT": html.escape((data["source"].get("commit") or "") if data["source"].get("publish") else ""), "BASECSS": kit["base.css"], "CSS": CSS, "DATA": blob,
              "BASEJS": kit["base.js"], "CHARTSJS": kit["charts.js"], "INTERPJS": kit["interp.js"], "JS": JS}
     # One pass over the template, so a placeholder's name inside the data or the kit is never replaced.
     parts["CUSTOM"] = custom

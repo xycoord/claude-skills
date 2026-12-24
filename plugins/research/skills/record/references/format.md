@@ -24,7 +24,7 @@ Folders and files whose names start with `.` or `_`, and a `README.md` in `threa
 
 ## Writing YAML fields
 
-- **Quote prose fields, or write them as block scalars.** YAML reads some unquoted words as other types, so `answer: No` becomes false, and it cuts an unquoted value at ` #`, taking the rest as a comment. Prose fields (`question`, `answer`, `short`, `claim`, `method`, `confidence`, `caveats`, `implication`, `retracted`, `action`, `settles`, `parked`, `line`, and the prediction's `text` and `how`) must be text, and the build stops on one that isn't, or on one that a ` #` cut short. A long field reads best as a folded block scalar:
+- Quote prose fields, or write them as block scalars. YAML reads some unquoted words as other types, so `answer: No` becomes false, and it cuts an unquoted value at ` #`, taking the rest as a comment. Prose fields (`question`, `answer`, `short`, `claim`, `method`, `confidence`, `caveats`, `implication`, `retracted`, `action`, `settles`, `parked`, `line`, and the prediction's `text` and `how`) must be text, and the build stops on one that isn't, or on one that a ` #` cut short. A long field reads best as a folded block scalar:
 
   ```yaml
   answer: >-
@@ -33,8 +33,8 @@ Folders and files whose names start with `.` or `_`, and a `README.md` in `threa
     All 3 seeds agree.
   ```
 
-- **Dates are ISO dates**, such as `2026-11-14`, in every date field. The build stops on any other form, such as `14 Nov`.
-- **Numbers are numbers**: `cost_gpu_min`, `cost_cpu_min`, `cost_usd` and `pr` unquoted, and `commit` a hash.
+- Dates are ISO dates, such as `2026-11-14`, in every date field. The build stops on any other form, such as `14 Nov`.
+- Numbers are numbers: `cost_gpu_min`, `cost_cpu_min`, `cost_usd` and `pr` unquoted, and `commit` a hash.
 
 ## threads/<thread-id>.md
 
@@ -52,16 +52,16 @@ findings:                                         # current, superseded and retr
     raised: true                                  # optional: true if `date` is when it was raised, not first written
     claim: On harm-pressure lies, the last-token readout reaches 0.79 macro-F1 vs 0.58 for mean-pool.
     short: Last-token beats pooling               # a few words, for indexes
-    method: Linear probe at layer 16 of Llama 3.1 8B ...   # 1–3 sentences
+    method: A linear probe reads layer 16 of Llama 3.1 8B. ...   # 1–3 sentences
     evidence:
       - { experiment: E-2026-11-12-agg-sweep, role: original }
       - { experiment: E-2026-11-14-agg-replicate, role: replication }
     figure: E-2026-11-12-agg-sweep/main           # optional: <experiment-id>/<fig name>
     confidence: All 3 seeds agree, and the gap appears again on the convincing-game set. ...
-    caveats: One model so far. The gap is smaller on convincing-game (0.71 vs 0.59).
-    implication: Last-token is the default readout since 14 Nov. ...
+    caveats: This has only been tested on one model. The gap is smaller on convincing-game (0.71 vs 0.59).
+    implication: Last-token has been the default readout since 14 Nov. ...
     replaced_by: F-...                            # superseded only
-    retracted: Train–test leak ...                # retracted only: why
+    retracted: The training set leaked into the test set. ...            # retracted only: why
 next:                                             # what's running, open leads and questions, parked; order = value, best first
   - id: Q-other-family
     question: Does the last-token advantage hold on another model family?
@@ -129,12 +129,12 @@ Any section may be missing. The opening (the answer, or what was seen) comes fro
 
 Prose fields in the front matter and the write-up are Markdown.
 
-- **Raw HTML is shown as text**, exactly as written, so quoted model output such as `<think>` or `<s>` stays visible and nothing in a file can run on the page.
-- **Inside fenced code blocks**, `##` lines and `::fig` lines are just code: they don't start sections or place figures.
+- Raw HTML is shown as text, exactly as written, so quoted model output such as `<think>` or `<s>` stays visible and nothing in a file can run on the page.
+- Inside fenced code blocks, `##` lines and `::fig` lines are just code: they don't start sections or place figures.
 
-- **Links** to other pages are hash links: `[the readout sweep](#E-2026-11-12-agg-sweep)`, `#F-<id>` for a finding, `#Q-<id>` for a next step, `#t-<thread-id>` for a thread. The build fails on a link to anything that doesn't exist.
-- **Tokens** go in backticks with their leading space kept, as `` ` Austin` ``. A code span that starts or ends with a space is set as a token; any other code span is set as code.
-- **Verdicts:** a test's answer that opens with Yes, No, Partly or No answer, followed by a full stop, comma or colon, has that verdict set in bold.
+- Links to other pages are hash links: `[the readout sweep](#E-2026-11-12-agg-sweep)`, `#F-<id>` for a finding, `#Q-<id>` for a next step, `#t-<thread-id>` for a thread. The build fails on a link to anything that doesn't exist.
+- Tokens go in backticks with their leading space kept, as `` ` Austin` ``. A code span that starts or ends with a space is set as a token; any other code span is set as code.
+- A test's answer that opens with Yes, No, Partly or No answer, followed by a full stop, comma or colon, has that verdict set in bold.
 
 ## experiments/<id>/figs/<name>.json
 
@@ -154,7 +154,7 @@ A figure is the arguments of one call into the design kit (`style:functional-des
 - Title and caption may use inline Markdown too, for tokens in particular.
 - The bookkeeping disclosure shows the values behind every dot, line and bar chart, so a reader can check a chart's numbers.
 
-A **custom view** draws anything the kit doesn't, from its own code. The JSON holds the data, and `figs/<name>.js` beside it holds the drawing code, as the body of `function (el, data)`: it fills `el` with the figure, using `data` from the JSON.
+A custom view draws anything the kit doesn't, from its own code. The JSON holds the data, and `figs/<name>.js` beside it holds the drawing code, as the body of `function (el, data)`: it fills `el` with the figure, using `data` from the JSON.
 
 ```json
 { "view": "custom", "title": "Each feature's direction in the hidden space", "caption": "Columns of W at S = 0.9, seed 1.",

@@ -7,29 +7,29 @@ description: Write up research in the notebook and publish it, covering the file
 
 Research is written as files in the research repo, and two web pages are built from those files by `scripts/build_notebook.py`, beside this file:
 
-- **The notebook** shows what's on `main`.
-- **Drafts** shows each open pull request as the notebook would look once it merges. The user reviews work there, so a result is accepted when its PR merges, not when it's first seen.
+- The notebook shows what's on `main`.
+- Drafts shows each open pull request as the notebook would look once it merges. The user reviews work there, so a result is accepted when its PR merges, not when it's first seen.
 
-Never edit either page by hand, because the next build would overwrite the edit. Change the files and rebuild.
+**Never edit either page by hand**, because the next build would overwrite the edit. Change the files and rebuild.
 
 ## What goes where
 
 Write each fact once, in the file that owns it.
 
-**An experiment** (`experiments/<id>/README.md`, with its figures in `figs/`) is the record of one run: why it was run, what was compared, the result, the method, the checks and the examples. Start it when the run is planned, update it as the run progresses, and finish it when the run ends. It can change with the user's feedback until its PR merges. After that, only two things change: figures can be redrawn, and a dated `since` line can be added when later work changes how it reads and the thread's History doesn't already say so.
+An experiment (`experiments/<id>/README.md`, with its figures in `figs/`) is the record of one run: why it was run, what was compared, the result, the method, the checks and the examples. Start it when the run is planned, update it as the run progresses, and finish it when the run ends. It can change with the user's feedback until its PR merges. After that, only two things change: figures can be redrawn, and a dated `since` line can be added when later work changes how it reads and the thread's History doesn't already say so.
 
-**A thread** (`threads/<id>.md`) is one research question. It holds the current findings, Next (what's running, open questions, leads and parked ideas) and History (how beliefs changed, and which run changed them). Update it whenever a run changes what we believe or what to do next.
+A thread (`threads/<id>.md`) is one research question. It holds the current findings, Next (what's running, open questions, leads and parked ideas) and History (how beliefs changed, and which run changed them). Update it whenever a run changes what we believe or what to do next.
 
 The home page, the Next view, the list of runs in History, search and the links between pages are all generated, so don't write them anywhere.
 
-An experiment either tests a prediction (`mode: test`) or looks for patterns (`mode: explore`). Only a test can produce a finding. Exploring produces leads, which go in the thread's Next with `lead: true` and `from: <experiment>` until a test confirms or rejects them.
+An experiment either tests a prediction (`mode: test`) or looks for patterns (`mode: explore`). **Only a test can produce a finding.** Exploring produces leads, which go in the thread's Next with `lead: true` and `from: <experiment>` until a test confirms or rejects them.
 
 ## How to write it
 
 Read both of these before writing anything for the notebook:
 
-- **[references/writing-rules.md](references/writing-rules.md)** says what makes a write-up easy to understand and to check, with examples of each kind of experiment. Follow the principles without copying the examples' wording.
-- **[references/format.md](references/format.md)** is the file format. Follow it exactly, because the build reads it field by field. Quote prose fields in the front matter or write them as block scalars (`>-`), since YAML reads an unquoted `answer: No` as false.
+- [references/writing-rules.md](references/writing-rules.md) says what makes a write-up easy to understand and to check, with examples of each kind of experiment. Follow the principles without copying the examples' wording.
+- [references/format.md](references/format.md) is the file format. Follow it exactly, because the build reads it field by field. Quote prose fields in the front matter or write them as block scalars (`>-`), since YAML reads an unquoted `answer: No` as false.
 
 Use the names in the research repo's `glossary.yaml`, with one name for each thing. If a new name for something turns up, add it as a synonym so that search finds it.
 
@@ -60,7 +60,7 @@ The build stops on anything it can't show, such as a finding that cites an exper
 
 The addresses of both pages are in `notebook.yaml`, as `artifact` and `drafts`. Each page is rebuilt in full every time, so you never need to merge two versions. When several pushes come within a few minutes of each other, publish once, after the last.
 
-To publish either page, first fetch the live artifact's current version with whichever artifact tools the session has, because a publish has to name or have read the version it replaces. Then publish the built file to the same address. Send the file from disk where the tools allow it, because the page is too big to pass through the conversation. If the publish is refused because another session got there first, build again from the latest commits and retry. The rebuilt page includes both sessions' work.
+To publish either page, first fetch the live artifact's current version with whichever artifact tools the session has, because a publish has to name or have read the version it replaces. Then publish the built file to the same address. Send the file from disk where the tools allow it, and don't read the whole live page, because it's too big to pass through the conversation. If the publish is refused because another session got there first, build again from the latest commits and retry. The rebuilt page includes both sessions' work.
 
 If either address is ever missing from `notebook.yaml`, tell the user. Don't create a new page, because another session might do the same and leave two.
 
@@ -96,13 +96,13 @@ When you tell the user about a draft, give the address of the Drafts page and na
 
 ### Checking that the notebook is up to date
 
-A session can end before it publishes, which leaves the notebook behind `main`. Check for this at the start of an experiment and before publishing Drafts. The second line of the built page is `<meta name="notebook-commit" content="…">`, which gives the commit it was built from. Read only the first few lines of the live notebook to find it, then run:
+A session can end before it publishes, which leaves the notebook behind `main`. Check for this at the start of an experiment and before publishing Drafts. The second line of the built page is `<meta name="notebook-commit" content="…">`, which gives the commit it was built from. It's empty on a preview or on Drafts. Read only the first few lines of the live notebook to find it, then run:
 
 ```bash
-git diff --quiet <that commit> origin/main -- threads experiments glossary.yaml notebook.yaml
+git fetch origin main && git diff --quiet <that commit> origin/main -- threads experiments glossary.yaml notebook.yaml
 ```
 
-If that reports a difference, or the page has no such line, publish the notebook.
+If that reports a difference, or the commit is missing or empty, publish the notebook.
 
 ## The build script
 

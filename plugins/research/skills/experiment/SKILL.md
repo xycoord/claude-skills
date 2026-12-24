@@ -33,7 +33,7 @@ How much freedom you have depends on the request. When the user has specified th
 
 Run the smallest version that could change the user's mind, using the smallest model and dataset on which the question still means something.
 
-Run it in the session if the computing should take no more than about ten minutes on CPU, not counting downloads, and it fits in the session's memory. Otherwise use a GPU pod, chosen as the `compute` skill describes. If your first choice is out of stock, try others before falling back to CPU.
+Run it in the session if the computing should take no more than about ten minutes on CPU, not counting downloads, and it fits in the session's memory. Otherwise use a GPU pod, chosen as the `compute` skill describes. If your first choice is out of stock, try others before falling back to CPU, and if you do fall back, size the run for CPU.
 
 Use whichever libraries suit the work, and add any the repo lacks with `uv add`. Write code that makes good use of the machine from the start, especially by batching seeds and conditions together and by not moving data off the GPU inside loops. If you use lower precision, say so in the plan, because it can push a result past a tight tolerance.
 
@@ -43,18 +43,18 @@ Write the plan in the copy of `main`, as `experiments/<id>/README.md` with `stat
 
 Every plan covers:
 
-- **The question** and why it's worth asking now.
-- **The method.** Say what is held fixed, what varies, what it runs on, how hyperparameters and thresholds are chosen, and what each repeat changes. Include where it runs, how long it should take, and the estimated and worst-case cost.
-- **The exact inputs.** Give the model and tokenizer revisions, and the dataset's revision or a hash of its contents, because our own commit doesn't pin what gets downloaded.
+- The question, and why it's worth asking now.
+- The method: what is held fixed, what varies, what it runs on, how hyperparameters and thresholds are chosen, and what each repeat changes. Include where it runs, how long it should take, and the estimated and worst-case cost.
+- The exact inputs: the model and tokenizer revisions, and the dataset's revision or a hash of its contents, because our own commit doesn't pin what gets downloaded.
 
 ### When testing a hypothesis
 
 Add these to the plan:
 
-- **The prediction**, written so that it can clearly fail, with the result that would change the user's mind.
-- **How the answer will be decided.** Name the main metric and the rule that turns it into an answer, allowing for noise. Make choices on the development split and score the test split once, at the end. Split by whatever the items share, such as a prompt, template, scenario or generation batch, so that near-duplicates stay on the same side. Say how many seeds there are, use intervals that resample the items as well as the seeds, and give the smallest difference the run could detect.
-- **What each result will be compared with**, all on the same data: the score from doing nothing, the score of something trivial, the best score reachable, and the established method if there is one. If one of these doesn't exist, say so. Controls such as shuffled labels are arms of the real run. If the pipeline or model is new, include an arm that reproduces a number already known.
-- **The strongest alternative explanation** of the result you expect, for each arm, with the check that tests it and what the check would leave unresolved.
+- The prediction, written so that it can clearly fail, with the result that would change the user's mind.
+- How the answer will be decided. Give the main metric and the rule that turns it into an answer, allowing for noise. Make choices on the development split and score the test split once, at the end. Split by whatever the items share, such as a prompt, template, scenario or generation batch, so that near-duplicates stay on the same side. Say how many seeds there are, use intervals that resample the items as well as the seeds, and give the smallest difference the run could detect.
+- What each result will be compared with, all on the same data: the score from doing nothing, the score of something trivial, the best score reachable, and the established method if there is one. If one of these doesn't exist, say so. Controls such as shuffled labels are arms of the real run. If the pipeline or model is new, include an arm that reproduces a number already known.
+- The strongest alternative explanation of the result you expect, for each arm, with the check that tests it and what the check would leave unresolved.
 
 Interpretability experiments usually need some particular checks:
 
@@ -76,13 +76,13 @@ Add these to the plan:
 
 Leave out the fields that need results: `answer`, `held`, `how`, `commit`, `results` and `cost_usd`. In the thread, add `experiment: <id>` to the experiment's Next entry, which stays `state: open` until the run starts. A new thread begins with only `id`, `title` and `next`. Add any new term to the glossary.
 
-**The prediction and the decision rule are frozen as soon as anything has run on the experiment's data, including the tiny run.** Before then you can amend the whole plan. After the tiny run and before the real one, you can still amend two things: cost and timing, and a check that failed because it was badly written and not because the code was wrong. For example, a known-answer check should compare with the answer on the same sample, because sampling noise alone can break a tolerance set against an exact value.
+**The prediction and the decision rule are frozen as soon as anything has run on the experiment's data, including the tiny run.** Before then you can amend the whole plan. After the tiny run and before the real one, you can still amend two things: the run's cost, timing and size, as long as the prediction and decision rule still apply as written; and a check that failed because it was badly written and not because the code was wrong. For example, a known-answer check should compare with the answer on the same sample, because sampling noise alone can break a tolerance set against an exact value.
 
 Record each amendment as a dated line in the front matter's `amended` list, edit the plan to match, and push both to `main` together. After the real run, leave the plan as it was. Report any corrected check beside the planned one, and say in the write-up where the run departed from the plan.
 
 ## 5. Put the plan on `main`
 
-Build a preview of the notebook to catch format errors, as the `record` skill describes. Stage the files by path, and check with `git diff --cached --stat origin/main` that you're only pushing files `CLAUDE.md` allows straight onto `main`. Commit, push with `git push origin HEAD:main`, and publish the notebook. The time of this commit is the evidence that the prediction came first, so don't run an experiment whose plan isn't on `main`.
+Build a preview of the notebook to catch format errors, as the `record` skill describes. Stage the files by path, and check with `git diff --cached --stat origin/main` that you're only pushing files `CLAUDE.md` allows straight onto `main`. Commit, push with `git push origin HEAD:main`, and publish the notebook. The time of this commit is the evidence that the prediction came first, so **don't run an experiment whose plan isn't on `main`**.
 
 If `main` has moved, rebase onto it, check again that nobody else has planned the same experiment, and push again. Never force-push `main`. If the push is refused outright, stop and tell the user.
 
@@ -94,11 +94,11 @@ You can go ahead without asking when the experiment's worst case is under $5. Th
 
 - The worst case is $5 or more.
 - Two launches have already failed, and this would be another. A launch failed if it created a pod and didn't deliver usable results.
-- The launch would take the day over the budget in `CLAUDE.md`.
+- The launch would take the day over the budget in `CLAUDE.md`, or the Runpod balance wouldn't cover the worst case of everything running.
 
 To ask, send a push notification with the question, the most you might spend (the plan's worst case plus one relaunch) and a link to the plan on GitHub, then end the turn. Only the user's reply in this session counts as a yes. A PR comment doesn't, because code running on a pod can post comments from the user's account. A yes covers spending up to the amount you asked for, so you only need to ask again to go over it.
 
-If the user says no and nothing has been launched, abandon the experiment as described at the end of *Write it up*. If they suggest a change, such as a cheaper GPU or fewer seeds, amend the plan and come back to this step.
+If the user says no and nothing has been launched, abandon the experiment as described at the end of *Write it up*. If something has been launched, write it up through the PR instead. If they suggest a change, such as a cheaper GPU or fewer seeds, amend the plan and come back to this step.
 
 ## 7. Open a branch and a pull request
 
@@ -108,7 +108,7 @@ Open a draft PR with the first code commit, before creating any pod, and make su
 
 ## 8. Try it on a tiny run
 
-First run a tiny version that takes about a minute at most, in the session where possible. Use a few examples, one seed, a small model, and the fewest conditions that still exercise every code path, arm and control. Take the examples from the training or development split, or make them up. Never use the test split or an exploration's held-out portion.
+First run a tiny version that takes about a minute at most, in the session where possible. Use a few examples, one seed, a small model, and the fewest conditions that still exercise every code path, arm and control. Take the examples from the training or development split, or make them up. **Never use the test split or an exploration's held-out portion.**
 
 The tiny run shows that the code works. It says nothing about the result. Check that:
 
@@ -121,9 +121,9 @@ Check the token positions and chat template with the real model's tokenizer, whi
 
 ### Work out how long the real run will take
 
-Time the tiny run and scale it up by steps, seeds, conditions and model size. Estimate peak memory in the same way, because a run that goes through several large models can run out of memory near the end. The estimate only carries over when the model and machine are the same.
+Time the tiny run and scale it up by steps, seeds, conditions and model size. Check peak memory too, especially if the run loads several large models or keeps outputs across conditions, because it can run out near the end. The time estimate only carries over when the model and machine are the same.
 
-If the real run would compute for more than about ten minutes on CPU, make it smaller or move it to a GPU before launching. To find out how many steps training needs, do a short separate run on the slowest condition alone. Record the change as an amendment, leaving the prediction and decision rule as they are. Don't spend longer speeding up the code than the speed-up will save.
+If the real run would compute for more than about ten minutes on CPU, make it smaller or move it to a GPU before launching. To find out how many steps training needs, do a short separate run on the slowest condition alone. Record the change as an amendment, leaving the prediction and decision rule as they are. If the code itself is slow, profile it before optimising, speed up only what takes most of the time, and don't spend longer on that than it will save.
 
 Then work out the cost again, and go back to *Ask before spending much* if it now needs a yes.
 
@@ -133,13 +133,13 @@ Commit and push the code and its config (`configs/<experiment-id>.yaml`) before 
 
 Give every real run an id of the form `claude-<slug>-<n>`, where `n` counts the launches. For a pod, follow the pod reference for launching, checking and collecting the run.
 
-A run in the session writes to an output folder and uploads it to the results dataset under `runs/<id>/`. Commit only small summaries. If you expect it to take more than ten minutes, mark the experiment as running on `main` when it starts and publish the notebook: set `status: running`, the `started` date and `pr`, and `state: running` on its Next entry. A shorter run can stay `planned` until the write-up.
+A run in the session writes to an output folder and uploads it to the results dataset under `runs/<id>/`. Commit only small summaries. If you expect it to take more than ten minutes in all, for example because of downloads, mark the experiment as running on `main` when it starts and publish the notebook: set `status: running`, the `started` date and `pr`, and `state: running` on its Next entry. A shorter run can stay `planned` until the write-up.
 
 Wherever it runs, save results as each condition finishes, so that an interruption loses little. Save each item's score, prediction or activation summary under a stable item id, along with the config, seed and commit. The checks and examples in the write-up depend on them.
 
-**Take a first look early.** Order the run so that the known-answer case and the controls finish first, on development data, and look at them while the rest runs. Keep test results unseen until the final evaluation. Stop the run only if the implementation is broken or it can't finish in time. Signs of that are NaNs, wrong shapes, a failed known-answer check, or a control that can't be right, such as shuffled labels scoring well above chance. A result at chance, or a baseline that beats everything, may well be the answer, so it isn't a reason to stop.
+Take a first look early by ordering the run so that the known-answer case and the controls finish first, on development data, and in a long run look at them while the rest continues. Keep test results unseen until the final evaluation. Stop the run only if the implementation is broken or it can't finish in time. Signs of that are NaNs, wrong shapes, a failed known-answer check, or a control that can't be right, such as shuffled labels scoring well above chance. A result at chance, or a baseline that beats everything, may well be the answer, so it isn't a reason to stop.
 
-If you do stop, fix the code, repeat the tiny run, check the cost again, relaunch under a new id, and mention the relaunch in the write-up.
+If you do stop, fix the code, repeat the tiny run, go back through *Ask before spending much*, relaunch under a new id, and mention the relaunch in the write-up.
 
 ## 10. Write it up
 
@@ -159,7 +159,7 @@ Then update the thread's Next. Remove the experiment's own entry if the result a
 
 Build the notebook from the branch to check it, push, mark the PR ready for review, and publish the Drafts page.
 
-**If the experiment is abandoned before anything was launched**, record that on `main`: set `status: abandoned`, give a one-line `answer` saying why, and take the experiment off its Next entry. If anything was launched, write it up through the PR like any other experiment. A failed run that leaves no record is likely to be run again.
+If the experiment is abandoned before anything was launched, record that on `main`: set `status: abandoned`, give a one-line `answer` saying why, and take the experiment off its Next entry. If anything was launched, write it up through the PR like any other experiment. A failed run that leaves no record is likely to be run again.
 
 ## 11. Show it to the user and revise it
 

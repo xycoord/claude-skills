@@ -11,33 +11,33 @@ The user pays for this compute themselves, from a prepaid balance with no card o
 
 **Every pod must delete itself.** The commands for development pods and jobs below take care of this. If you write your own, it needs three things: a fixed deadline that a restart can't push back, a delete that keeps retrying until Runpod confirms it, and nothing that repeats the work when the container restarts. Without the delete, a container whose main process exits will restart in a loop and keep billing.
 
-**Check every launch.** A pod that gets stuck pulling its image never starts counting down to its deadline. Within about 30 minutes, confirm that it's running, from its `started` report or with `stream-pod-logs`, and delete it if it isn't. For an unattended job, also schedule a check for its latest deletion time, and delete the pod if it's still there.
+Check every launch. A pod that gets stuck pulling its image never starts counting down to its deadline. Within about 30 minutes, confirm that it's running, from its `started` report or with `stream-pod-logs`, and delete it if it isn't. For an unattended job, also schedule a check for its latest deletion time, and delete the pod if it's still there.
 
-**Stay within the budget.** The repo's `CLAUDE.md` gives a soft daily budget. Before a launch, add up three things:
+Stay within the budget. The repo's `CLAUDE.md` gives a soft daily budget. Before a launch, add up three things:
 
 - what has been spent today, from `list-billing`, plus any recent launches it doesn't show yet, because it runs an hour or more behind;
 - what the pods still running could cost;
 - the worst case for this launch. A job's pod can live for `MAX_HOURS`, plus 1 hour, plus `RESCUE_MINUTES`, which is 120 unless you set it. Shorten that on expensive pods.
 
-Ask the user before going over the budget. Check `get-balance` too, and ask if the balance wouldn't cover the worst case of everything running, because every pod stops when it reaches $0. Before each create, tell the user the hourly price in a sentence.
+Ask the user before going over the budget. Check `get-balance` too, and ask if the balance wouldn't cover the worst case of everything running, because every pod stops when it reaches $0. Give the hourly price whenever you ask for approval. For a launch that doesn't need approval, record the price in the PR's launch log, or in your final message if there is no PR, so that you don't interrupt the user.
 
-**Name everything you create `claude-…`**, and leave project details out of the name, because Runpod can see it.
+Name everything you create `claude-…`, and leave project details out of the name, because Runpod can see it.
 
 **Only delete what's yours to delete.** Runpod's own instructions limit you to resources made in this conversation, but the user's `CLAUDE.md` extends that to anything named `claude-…`. You can delete one of those when this conversation made it, a job report names it, it's past its deadline, or the user asks. Leave everything else alone and mention it to the user.
 
-**Clean up endpoints and volumes yourself**, because they have no deadline. Give endpoints `workersMin: 0`. When the work is done, delete them, or tell the user they're still there and what they cost each month.
+Clean up endpoints and volumes yourself, because they have no deadline. Give endpoints `workersMin: 0`. When the work is done, delete them, or tell the user they're still there and what they cost each month.
 
-**Keep secrets safe.** Use Secure Cloud only. Give secrets only to Runpod's official images or ones you built, and never expose a port that runs a service without a login.
+Keep secrets safe. **Use Secure Cloud only.** Give secrets only to Runpod's official images or ones you built, and never expose a port that runs a service without a login.
 
-**Some tools are blocked on purpose**, including those for templates, changing or deleting secrets, SSH keys, organisations, and Runpod's feedback and journal. Don't work around them. Tell the user what you needed.
+Some tools are blocked on purpose, including those for templates, changing or deleting secrets, SSH keys, organisations, and Runpod's feedback and journal. Don't work around them. Tell the user what you needed.
 
 ## Where to run the work
 
-**CPU work goes in the cloud session by default.** A CPU pod (`cpu: {id: cpu3c, vcpuCount: 2}`, $0.06 an hour) is for work that won't fit there or needs to outlast it.
+CPU work goes in the cloud session by default. A CPU pod (`cpu: {id: cpu3c, vcpuCount: 2}`, $0.06 an hour) is for work that won't fit there or needs to outlast it.
 
-**Choosing a GPU.** The user wants compute to be cost-efficient, judged by the cost of the whole run and not the hourly price. They don't want an awkward implementation to save a little money, so pay somewhat more when it avoids splitting a model across cards, fighting library support or rewriting working code. Check live prices and stock before deciding. Newer cards can be good value but may have patchy library support: the RTX PRO 6000 has caused trouble with vLLM and SGLang, so try the exact model briefly before committing to a long run. Avoid MIG slices, which can't report their own memory.
+When choosing a GPU, remember that the user wants compute to be cost-efficient, judged by the cost of the whole run and not the hourly price. They don't want an awkward implementation to save a little money, so pay somewhat more when it avoids splitting a model across cards, fighting library support or rewriting working code. Check live prices and stock before deciding. Newer cards can be good value but may have patchy library support: the RTX PRO 6000 has caused trouble with vLLM and SGLang, so try the exact model briefly before committing to a long run. Avoid MIG slices, which can't report their own memory.
 
-**Stock changes quickly.** "No instances available" means there's no capacity, not that the request was wrong. Needing several tries across GPU types and data centres is normal.
+Stock changes quickly. "No instances available" means there's no capacity, not that the request was wrong. Needing several tries across GPU types and data centres is normal.
 
 ## A development pod, for work you're supervising
 
@@ -83,10 +83,10 @@ Use this for debugging, exploring a loaded model, or a run you'll watch. The pod
 }
 ```
 
-- **`<sha>`** is a commit of `xycoord/claude-skills`, from `git ls-remote https://github.com/xycoord/claude-skills refs/heads/main`. Pinning it means the script can't change under a running job.
-- **`JOB_ID`** must be new for every launch, including relaunches. The script refuses one that has been used before and reports `job-id-used`.
-- **`JOB_CMD`** does its own setup, for example `uv sync --frozen --extra cu128 && uv run python …`. Check the repo's `CLAUDE.md` for the right extra, because a plain `uv sync` may install no torch. The image's own PyTorch is in the system Python.
-- **The deadline** is the pod's `createdAt` plus `MAX_HOURS`. Both are in `get-pod`.
+- `<sha>` is a commit of `xycoord/claude-skills`, from `git ls-remote https://github.com/xycoord/claude-skills refs/heads/main`. Pinning it means the script can't change under a running job.
+- `JOB_ID` must be new for every launch, including relaunches. The script refuses one that has been used before and reports `job-id-used`.
+- `JOB_CMD` does its own setup, for example `uv sync --frozen --extra cu128 && uv run python …`. Check the repo's `CLAUDE.md` for the right extra, because a plain `uv sync` may install no torch. The image's own PyTorch is in the system Python.
+- The deadline is the pod's `createdAt` plus `MAX_HOURS`. Both are in `get-pod`.
 
 If a create call fails or times out, run `list-pods` before trying again, because it may have made the pod anyway.
 
@@ -103,11 +103,11 @@ Set `PR` to a pull request in `REPO` and the job will comment there when it star
 
 ## Facts worth knowing
 
-- **Starting up.** For about 30 seconds after a create, `exec-pod` answers 404 and then 409. Each call waits at most 25 seconds, so run anything longer with `nohup … > log &`.
-- **The image** has PyTorch but not `huggingface_hub`, which `job.sh` installs. Version 2.4, the one pip gave when this was written, has no `upload_large_folder`, so use `HfApi().upload_folder`.
-- **A container restart wipes the container's disk.** Only a network volume or Hugging Face survives it.
-- **When the balance reaches $0**, Runpod stops every pod. Pods without a network volume lose their data, and network volumes are eventually deleted too, so upload results as they're produced.
-- **Gated models** download with the pod's `HF_TOKEN`, provided the user has accepted the licence. A 403 means they haven't.
-- **To read the private results dataset in the session**, use `huggingface_hub` with `HF_TOKEN` unset, because the network adds the token itself. Reduce anything big, such as a 70B model's activations, on the pod before bringing it here.
-- **The results dataset's history is the backup.** Never squash or rewrite it. Deleting obsolete files is fine, because the history keeps them.
-- **A network volume** can keep weights between jobs, but it ties those jobs to its data centre.
+- For about 30 seconds after a create, `exec-pod` answers 404 and then 409. Each call waits at most 25 seconds, so run anything longer with `nohup … > log &`.
+- The image has PyTorch but not `huggingface_hub`, which `job.sh` installs. Version 2.4, the one pip gave when this was written, has no `upload_large_folder`, so use `HfApi().upload_folder`.
+- A container restart wipes the container's disk. Only a network volume or Hugging Face survives it.
+- When the balance reaches $0, Runpod stops every pod. Pods without a network volume lose their data, and network volumes are eventually deleted too, so upload results as they're produced.
+- Gated models download with the pod's `HF_TOKEN`, provided the user has accepted the licence. A 403 means they haven't.
+- To read the private results dataset in the session, use `huggingface_hub` with `HF_TOKEN` unset, because the network adds the token itself. Reduce anything big, such as a 70B model's activations, on the pod before bringing it here.
+- The results dataset's history is the backup. **Never squash or rewrite it.** Deleting obsolete files is fine, because the history keeps them.
+- A network volume can keep weights between jobs, but it ties those jobs to its data centre.
