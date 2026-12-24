@@ -140,8 +140,18 @@ of running it again. Its header lists every setting.
 - **Stock moves fast.** Check what's in stock before creating
   (`list-gpu-types` with `AVAILABILITY`, or `get-capacity`). "No instances
   available" is capacity, not a bad request: try the next few suitable GPU
-  types and data centres, since several tries are normal. A CPU pod (`cpu: {id: cpu3c, vcpuCount: 2}`, $0.06/h) does for
-  anything that doesn't need a GPU.
+  types and data centres, since several tries are normal.
+- **CPU work goes in the cloud session by default.** Use a CPU pod
+  (`cpu: {id: cpu3c, vcpuCount: 2}`, $0.06/h) only when the work needs more
+  memory or disk than the session has, or must keep running unattended after
+  the session may have gone idle.
+- **Choosing a GPU** (a starting point from December 2026 prices and other
+  people's reports, not our own benchmarks). Prefer an A100 for activation
+  extraction and probes. Consider the RTX PRO 6000 for single-GPU jobs that
+  need up to 96 GB, but smoke-test the exact model first if using vLLM or
+  SGLang: some quantised formats and newer architectures have failed on it.
+  Use H100s or H200s when a model spans several GPUs, since the RTX PRO 6000
+  has no NVLink.
 - **Avoid MIG slices** (`… MIG 1g.24gb`): a fraction of a card that can't
   report its own memory.
 - **Sizing:** bf16 weights take about 2 GB per billion parameters, so a 70B
