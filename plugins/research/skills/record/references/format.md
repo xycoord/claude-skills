@@ -24,16 +24,17 @@ Folders and files whose names start with `.` or `_`, and a `README.md` in `threa
 
 ## Writing YAML fields
 
-- **Quote prose fields, or write them as block scalars.** YAML reads some unquoted words as other types, so `answer: No` becomes false, and it cuts an unquoted value at ` #`, taking the rest as a comment. Prose fields (`question`, `answer`, `short`, `claim`, `method`, `confidence`, `caveats`, `implication`, `retracted`, `action`, `settles`, `parked`, `line`, and the prediction's `text` and `how`) must be text, and the build stops on one that isn't, or on one that a ` #` cut short. A long field reads best as a folded block scalar:
+- Quote prose fields, or write them as block scalars. YAML reads some unquoted words as other types, so `answer: No` becomes false, and it cuts an unquoted value at ` #`, taking the rest as a comment. Prose fields (`question`, `answer`, `short`, `claim`, `method`, `confidence`, `caveats`, `implication`, `retracted`, `action`, `settles`, `parked`, `line`, and the prediction's `text` and `how`) must be text, and the build stops on one that isn't, or on one that a ` #` cut short. A long field reads best as a folded block scalar:
 
   ```yaml
   answer: >-
-    No. AUROC 0.54 on sandbagging (chance 0.50) vs 0.93 on held-out
-    instructed lies. 3 seeds.
+    No. The probe barely separates sandbagging from honest answers, with an
+    AUROC of 0.54 where chance is 0.50, vs 0.93 on held-out instructed lies.
+    All 3 seeds agree.
   ```
 
-- **Dates are ISO dates**, such as `2026-11-14`, in every date field. The build stops on any other form, such as `14 Nov`.
-- **Numbers are numbers**: `cost_gpu_min`, `cost_cpu_min`, `cost_usd` and `pr` unquoted, and `commit` a hash.
+- Dates are ISO dates, such as `2026-11-14`, in every date field. The build stops on any other form, such as `14 Nov`.
+- Numbers are numbers: `cost_gpu_min`, `cost_cpu_min`, `cost_usd` and `pr` unquoted, and `commit` a hash.
 
 ## threads/<thread-id>.md
 
@@ -49,18 +50,18 @@ findings:                                         # current, superseded and retr
     strength: strong                              # strong | moderate | tentative
     date: 2026-11-14                              # date of its current status (written, raised, replaced, retracted)
     raised: true                                  # optional: true if `date` is when it was raised, not first written
-    claim: On harm-pressure lies, last-token readout reaches 0.79 macro-F1 vs 0.58 for mean-pool.
+    claim: On harm-pressure lies, the last-token readout reaches 0.79 macro-F1 vs 0.58 for mean-pool.
     short: Last-token beats pooling               # a few words, for indexes
-    method: Linear probe at layer 16 of Llama 3.1 8B ...   # 1–3 sentences
+    method: A linear probe reads layer 16 of Llama 3.1 8B. ...   # 1–3 sentences
     evidence:
       - { experiment: E-2026-11-12-agg-sweep, role: original }
       - { experiment: E-2026-11-14-agg-replicate, role: replication }
     figure: E-2026-11-12-agg-sweep/main           # optional: <experiment-id>/<fig name>
-    confidence: 3 seeds agree, and the gap replicates on the convincing-game set; ...
-    caveats: One model so far. The gap is smaller on convincing-game (0.71 vs 0.59).
-    implication: Last-token is the default readout since 14 Nov. ...
+    confidence: All 3 seeds agree, and the gap appears again on the convincing-game set. ...
+    caveats: This has only been tested on one model. The gap is smaller on convincing-game (0.71 vs 0.59).
+    implication: Last-token has been the default readout since 14 Nov. ...
     replaced_by: F-...                            # superseded only
-    retracted: Train–test leak ...                # retracted only: why
+    retracted: The training set leaked into the test set. ...            # retracted only: why
 next:                                             # what's running, open leads and questions, parked; order = value, best first
   - id: Q-other-family
     question: Does the last-token advantage hold on another model family?
@@ -72,13 +73,13 @@ next:                                             # what's running, open leads a
     settles: No gap there would narrow the finding to Llama.   # optional
     lead: false                                   # true if it came from exploration (an untested pattern)
     from: E-2026-11-18-false-alarms               # optional: the experiment a lead came from; it's listed under that page's Leads
-    parked: too costly (about 12 GPU-hours)       # parked only: why, and what would bring it back
+    parked: it would take about 12 GPU-hours, so it comes back if the 8B result holds   # parked only: why, and what would bring it back
 history:                                          # changes of belief, each attached to the run that caused it
   - { experiment: E-2026-11-14-agg-replicate, date: 2026-11-14, line: "Raised to strong. Last-token became the default readout." }
 ---
 ```
 
-A history line reads "status change: gist". The notebook sets the part up to the first full stop or colon in bold.
+A history line reads "what changed. Why, or what follows." The notebook sets the part up to the first full stop or colon in bold.
 
 ## experiments/<experiment-id>/README.md
 
@@ -94,7 +95,9 @@ date: 2026-11-12                                  # when it was planned; matches
 started: 2026-11-12                               # optional: when it started running, for "Running since" and "Run"
 short: the readout sweep                          # one short name, used in every sentence that mentions it
 question: Does reading the probe at the last token beat pooling on harm-pressure lies?
-answer: Yes. Macro-F1 0.79 (0.77–0.81) for last-token vs 0.58 (0.55–0.61) for mean-pool. 3 seeds.
+answer: >-
+  Yes. Reading the last token gives a macro-F1 of 0.79 (0.77 to 0.81 over 3
+  seeds) vs 0.58 (0.55 to 0.61) for mean-pool.
                                                   # explore mode: what was seen, in a sentence or two
 prediction:                                       # test mode only, written before the run
   text: Last-token beats mean-pool by at least 0.05 macro-F1.
@@ -107,9 +110,9 @@ results: [runs/claude-agg-sweep-1, runs/claude-agg-sweep-2]   # paths in the HF 
 cost_usd: 3.80
 rerun: uv run probes/readout_sweep.py -c configs/E-2026-11-12-agg-sweep.yaml
 since:                                            # dated lines added when later work changes how this reads
-  - { date: 2026-11-14, line: "Replicated on convincing-game, with a smaller gap." }
+  - { date: 2026-11-14, line: "The result was replicated on convincing-game, with a smaller gap." }
 amended:                                          # changes to the plan made before the real run, each dated; shown at the end of Method
-  - { date: 2026-11-11, line: "Added max-pool as a third readout." }
+  - { date: 2026-11-11, line: "Max-pool was added as a third readout." }
 ---
 ```
 
@@ -122,23 +125,30 @@ Any section may be missing. The opening (the answer, or what was seen) comes fro
 
 `since` is for changes the thread's History doesn't already say, because History lines that bear on a run reach its page by themselves.
 
+### What to fill in at each stage
+
+- Planned: everything known before the run, with `status: planned`. Leave out `answer`, `held`, `how`, `commit`, `results` and `cost_usd`. In the thread, add `experiment: <id>` to the experiment's Next entry, adding the entry if there isn't one, and keep it `state: open`. A new thread begins with only `id`, `title` and `next`. Add any new term to the glossary. An amendment before the real run is a dated line in `amended`, with the plan edited to match.
+- Running, for a run of more than about ten minutes: `status: running`, `started` and `pr`, and `state: running` on the Next entry. A shorter run stays planned until it's written up.
+- Done: `status: done`, `answer`, `commit` (the one that ran), `results`, `cost_usd` (the total from the launch log) and `rerun`. A test's answer opens with Yes, No, Partly or No answer, the last for a run that couldn't tell. `held` says whether the prediction held, and `how` explains it. For No answer, leave `held` out and say why in `how`. Check that `prediction.text` and `written` still match the plan's commit on `main`. In the thread, update the findings and History, remove the experiment's Next entry if the result answers it or reopen it without the experiment if it doesn't, and add what should come next. A lead from an exploration has `lead: true` and `from: <id>`.
+- Abandoned before anything was launched: `status: abandoned` and a one-line `answer` saying why, pushed to `main`, with the experiment taken off its Next entry. If anything was launched, write it up through the PR like any other experiment.
+
 ## Text in either file
 
 Prose fields in the front matter and the write-up are Markdown.
 
-- **Raw HTML is shown as text**, exactly as written, so quoted model output such as `<think>` or `<s>` stays visible and nothing in a file can run on the page.
-- **Inside fenced code blocks**, `##` lines and `::fig` lines are just code: they don't start sections or place figures.
+- Raw HTML is shown as text, exactly as written, so quoted model output such as `<think>` or `<s>` stays visible and nothing in a file can run on the page.
+- Inside fenced code blocks, `##` lines and `::fig` lines are just code: they don't start sections or place figures.
 
-- **Links** to other pages are hash links: `[the readout sweep](#E-2026-11-12-agg-sweep)`, `#F-<id>` for a finding, `#Q-<id>` for a next step, `#t-<thread-id>` for a thread. The build fails on a link to anything that doesn't exist.
-- **Tokens** go in backticks with their leading space kept, as `` ` Austin` ``. A code span that starts or ends with a space is set as a token; any other code span is set as code.
-- **Verdicts:** a test's answer that opens with Yes, No, Partly, Not yet or No answer, followed by a full stop, comma or colon, has that verdict set in bold.
+- Links to other pages are hash links: `[the readout sweep](#E-2026-11-12-agg-sweep)`, `#F-<id>` for a finding, `#Q-<id>` for a next step, `#t-<thread-id>` for a thread. The build fails on a link to anything that doesn't exist.
+- Tokens go in backticks with their leading space kept, as `` ` Austin` ``. A code span that starts or ends with a space is set as a token; any other code span is set as code.
+- A test's answer that opens with Yes, No, Partly or No answer, followed by a full stop, comma or colon, has that verdict set in bold.
 
 ## experiments/<id>/figs/<name>.json
 
 A figure is the arguments of one call into the design kit (`style:functional-design`: charts.js and interp.js), plus a title and caption, or a custom view when no kit view fits. It's placed in the write-up by a line of its own, `::fig <name>`.
 
 ```json
-{ "view": "dotChart", "title": "Macro-F1 by readout", "caption": "Harm-pressure v2 test set, n = 1,180. Mean and range of 3 seeds.",
+{ "view": "dotChart", "title": "Macro-F1 by readout", "caption": "Each dot is the mean of 3 seeds on the 1,180 responses in the harm-pressure v2 test set, and the bar shows their range.",
   "options": { "metric": "Macro-F1", "from": 0.4, "to": 1, "lines": [{"v": 0.5, "label": "chance"}],
                "rows": [{"label": "Last-token", "v": 0.79, "lo": 0.77, "hi": 0.81, "c": 1}],
                "refs": [{"label": "Shuffled labels", "v": 0.50, "lo": 0.49, "hi": 0.51}] } }
@@ -151,7 +161,7 @@ A figure is the arguments of one call into the design kit (`style:functional-des
 - Title and caption may use inline Markdown too, for tokens in particular.
 - The bookkeeping disclosure shows the values behind every dot, line and bar chart, so a reader can check a chart's numbers.
 
-A **custom view** draws anything the kit doesn't, from its own code. The JSON holds the data, and `figs/<name>.js` beside it holds the drawing code, as the body of `function (el, data)`: it fills `el` with the figure, using `data` from the JSON.
+A custom view draws anything the kit doesn't, from its own code. The JSON holds the data, and `figs/<name>.js` beside it holds the drawing code, as the body of `function (el, data)`: it fills `el` with the figure, using `data` from the JSON.
 
 ```json
 { "view": "custom", "title": "Each feature's direction in the hidden space", "caption": "Columns of W at S = 0.9, seed 1.",
