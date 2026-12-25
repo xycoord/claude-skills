@@ -53,25 +53,28 @@ Say what data you'll gather and which views you expect to look at. Then guard ag
 - Put a random control in the same views, to show what noise looks like there.
 - Limit how many slices you'll look at, and count every one, including the dull ones.
 
-## 3. Put the plan on `main`
+## 3. Check the method
+
+A bug can be fixed and the run repeated, but a flawed design gives a clean-looking answer to the wrong question. The plan is cheapest to fix now, before the prediction is frozen. Suppose the run goes perfectly, picture each result it could give, and ask:
+
+- What would we conclude? If every outcome leads to the same next step, the experiment isn't worth running.
+- What else could produce that result? If a dull explanation predicts the same numbers, the design needs something that separates the two.
+- Does the measure capture what the question is about?
+- Is each borrowed lens, dataset or model suited to this use? Read how it was made before relying on it.
+
+### Independent review for big experiments
+
+An experiment is big if it will need the user's approval to spend, or if later work will build on its result. Whoever designed an experiment is badly placed to see its blind spots, so get two independent reviews of the plan: one from a fresh Claude, and one from another model family through the `dev:council` skill. That skill says which families are available and how to run them. Check that they're signed in as soon as you know the experiment is big, while the user is likely to be around.
+
+Give the reviewers the plan and what they need to understand it, but not your own view of its weak points. Ask what could make the result wrong or misleading. Check what they say against the facts before acting on it, and change the plan where they're right. If one of the reviews can't be run, say so in the PR.
+
+## 4. Put the plan on `main`
 
 Record the plan and push it to `main` before any code runs on the experiment's data. The time of that commit is the evidence that the prediction came first, so **don't run an experiment whose plan isn't on `main`**.
 
 **The prediction and the decision rule are frozen as soon as anything has run on the experiment's data, including the tiny run.** Until then you can amend the whole plan. Between the tiny run and the real one, you can still change two things: the run's cost, timing and size, as long as the prediction and decision rule still apply as written, and a check that failed because it was badly written and not because the code was wrong. Record each amendment on `main`. After the real run the plan stays as it was, and the write-up says where the run departed from it.
 
-## 4. Ask before spending much
-
-You can go ahead without asking when the experiment's worst case is under $5. That means everything it has spent so far, plus the worst case of every launch it still needs. A run in the session costs nothing, so it never needs a yes.
-
-**Ask first if any of these is true:**
-
-- The worst case is $5 or more.
-- Two launches have already failed, and this would be another. A launch failed if it created a pod and didn't deliver usable results.
-- The launch would take the day over the budget in `CLAUDE.md`, or the Runpod balance wouldn't cover the worst case of this launch and everything already running.
-
-To ask, send a push notification with the question, the most you might spend (the plan's worst case plus one relaunch), the hourly price and a link to the plan on GitHub, then end the turn. Only the user's reply in this session counts as a yes. A comment on the PR or the Drafts page doesn't, because code running on a pod can post PR comments from the user's account. A yes covers spending up to the amount you asked for.
-
-If the user suggests a change, amend the plan and come back to this step. If they say no, abandon the experiment and record why.
+For a big experiment, send the user a link to the plan, with what the reviews changed, so that they can object to the method early. Carry on without waiting for a reply.
 
 ## 5. Open a branch and a pull request
 
@@ -92,11 +95,35 @@ The tiny run says nothing about the result. It shows that the code works, so che
 
 If the real run uses a different model or machine, confirm that you can download the model, and have the run begin with the same checks and stop itself if one fails.
 
-Then use the tiny run to estimate the real run's time and peak memory, bearing in mind that a time only carries over to the same model and machine. If the code is slow, profile it before optimising, and speed up only what takes most of the time. The usual savings are batching seeds and conditions together and not moving data off the GPU inside loops. If a session run would still take more than about ten minutes to compute, make it smaller or move it to a pod. Go back to *Ask before spending much* if the new cost needs a yes.
+Then use the tiny run to estimate the real run's time and peak memory, bearing in mind that a time only carries over to the same model and machine. If the code is slow, profile it before optimising, and speed up only what takes most of the time. The usual savings are batching seeds and conditions together and not moving data off the GPU inside loops. If a session run would still take more than about ten minutes to compute, make it smaller or move it to a pod.
 
-Commit and push the code and its config (`configs/<experiment-id>.yaml`) before the real run, so that the result comes from a known commit.
+## 7. Check the implementation
 
-## 7. Run it
+The tiny run shows that the code works, not that it does what the plan says. Before the real run, read the code against the plan, one arm and one measure at a time, and look at the exact inputs the real model will receive.
+
+A check only counts if it would fail when the code is wrong. If you aren't sure that one would, put a likely mistake in on purpose and see whether it's caught.
+
+For a big experiment, have the code reviewed in the same way as the plan, by a fresh Claude and another model family. Give them the plan and the code, and ask where the two differ and what could make the result wrong.
+
+If the code changes after this, repeat the checks that the change could affect. Then commit and push the code and its config (`configs/<experiment-id>.yaml`), so that the result comes from a known commit.
+
+## 8. Ask before spending much
+
+You can go ahead without asking when the experiment's worst case is under $5. That means everything it has spent so far, plus the worst case of every launch it still needs. A run in the session costs nothing, so it never needs a yes.
+
+Asking comes after the checks, so that the user is approving tested code with a measured cost. The exception is a pod needed for the checks themselves: if launching it meets one of the conditions below, ask before that.
+
+**Ask first if any of these is true:**
+
+- The worst case is $5 or more.
+- Two launches have already failed, and this would be another. A launch failed if it created a pod and didn't deliver usable results.
+- The launch would take the day over the budget in `CLAUDE.md`, or the Runpod balance wouldn't cover the worst case of this launch and everything already running.
+
+To ask, send a push notification with the question, the most you might spend (the plan's worst case plus one relaunch), the hourly price, a link to the plan on GitHub and, for a big experiment, what the reviews found and any that couldn't be run. Then end the turn. Only the user's reply in this session counts as a yes. A comment on the PR or the Drafts page doesn't, because code running on a pod can post PR comments from the user's account. A yes covers spending up to the amount you asked for.
+
+If the user suggests a change, amend the plan, repeat the checks it affects and come back to this step. A change to a frozen prediction or decision rule needs a new plan. If they say no, abandon the experiment and record why.
+
+## 9. Run it
 
 Give every real run an id of the form `claude-<slug>-<n>`, where `n` counts the launches, and save its output to the results dataset under `runs/<id>/`. For a pod, follow the pod reference. If the run will take more than about ten minutes in all, downloads included, record that it's running.
 
@@ -104,15 +131,15 @@ Save results as each condition finishes, so that an interruption loses little. K
 
 Have the known-answer case and the controls finish first, and in a long run look at them while the rest continues. Keep test results unseen until the end. Stop only if the implementation is broken or the run can't finish in time. Signs of that are NaNs, wrong shapes, or a control that can't be right, such as shuffled labels scoring well above chance. A result at chance, or a baseline that beats everything, may well be the answer.
 
-If you do stop, fix the code, repeat the tiny run, go back through *Ask before spending much*, and relaunch under a new id.
+If you do stop, fix the code, repeat the tiny run and the checks, go back through *Ask before spending much*, and relaunch under a new id.
 
-## 8. Settle the result
+## 10. Settle the result
 
 The verdict is whatever the plan's decision rule gives. If the rule now looks wrong, say so as a caveat and leave the verdict alone. If the run couldn't tell, that's the answer. A pattern the test wasn't designed to check is a lead for later, not a finding.
 
 Record the result on the experiment's branch, along with what it changes in the thread and what should come next. An experiment that failed or stopped early gets recorded too, because one that leaves no trace is likely to be run again.
 
-## 9. Show it to the user and revise it
+## 11. Show it to the user and revise it
 
 If the experiment used Runpod, check that no `claude-` pod, endpoint or volume from it is still there. Mark the PR ready for review, send a push notification, and end the turn with a short message: what the result was and how far to trust it, links to the Drafts page and the PR, and what you'd do next.
 
