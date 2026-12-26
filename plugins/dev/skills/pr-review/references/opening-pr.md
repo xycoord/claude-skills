@@ -2,8 +2,8 @@
 
 ## Creating and readying the PR
 
-- **No PR yet:** open one into `<base>`, ready for review (not a draft), unless a whole-PR question in [owner-questions.md](owner-questions.md) holds the merge. Use the GitHub MCP tools; if unavailable, use the REST API (`gh api repos/<owner>/<repo>/pulls -f base=<base> -f head=<branch> -f title=... -F body=@<file>`, adding `-F draft=true` for a draft). Avoid `gh pr create` in cloud sessions because its GraphQL call is refused by the proxy.
-- **Draft PR:** mark it ready once no owner question holds the merge (MCP `update_pull_request` with `draft: false`; else in a cloud session `gh api -X POST repos/<owner>/<repo>/pulls/<n>/ccr/ready_for_review`; on a laptop `gh pr ready <n>`). Keep it a draft while an owner question holds the merge so nobody merges early.
+- **No PR yet:** open one into `<base>`, ready for review (not a draft), unless a driver decision or a whole-PR question in [owner-questions.md](owner-questions.md) holds the merge. Use the GitHub MCP tools; if unavailable, use the REST API (`gh api repos/<owner>/<repo>/pulls -f base=<base> -f head=<branch> -f title=... -F body=@<file>`, adding `-F draft=true` for a draft). Avoid `gh pr create` in cloud sessions because its GraphQL call is refused by the proxy.
+- **Draft PR:** mark it ready once no driver decision or owner question holds the merge (MCP `update_pull_request` with `draft: false`; else in a cloud session `gh api -X POST repos/<owner>/<repo>/pulls/<n>/ccr/ready_for_review`; on a laptop `gh pr ready <n>`). Keep it a draft while one does so nobody merges early.
 - **Whole-PR owner questions:** send them now, after the description and screenshots are in place ([owner-questions.md](owner-questions.md)).
 - **Subscriptions:** subscribe this session to PR activity (`subscribe_pr_activity`) where available so CI results and replies wake it. Never schedule a check-in to poll CI or replies (`steward` explains why).
 
@@ -32,6 +32,7 @@ Use this structure (or fit it under the repo's PR template headings if one exist
 **Also added:** <each useful extra beyond the ask, in a line> (omit if none)
 **How it was checked:** <tests added or run, plus screenshots>
 **Not covered:** <anything unreachable after trying> (omit if none)
+**Left as they are:** <each dropped finding with its reason> (omit if none)
 ```
 
 - **Not covered** is strictly for checks this session could not reach after trying, never for things it skipped. Run any check you can reach (CI results, health endpoints) instead of leaving tick-boxes for a person.
