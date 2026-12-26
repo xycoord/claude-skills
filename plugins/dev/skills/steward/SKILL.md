@@ -14,14 +14,16 @@ This skill is the second half of `/pr-review`, covering everything after the PR 
 
 | Event | Action |
 |---|---|
-| **CI green on HEAD** | If no driver decision or blocking owner question is open, tell the driver once per head (with `PushNotification` when following an owner answer): PR `#<n>` is ready to merge. If something still waits, say what it waits on instead of "ready". |
-| **CI red** | Diagnose, fix, push, and report the outcome concisely. |
+| **CI green on HEAD** | Say nothing. |
+| **CI red** | Diagnose, fix, and push. Write only if you cannot fix it, the fix changes what the driver will see or already agreed, or it is a release PR. |
 | **Reply to a `<!-- handover:ask -->` comment** | Follow *Handling answers* below. |
 | **Review or comment from driver or named owner** (written rule in `CLAUDE.md`/`CONTRIBUTING`, not `CODEOWNERS`) | Sort like `/pr-review` Step 3 (Fix / Decide / Drop), fix and push clear items, and report concisely. |
 | **Review or comment from anyone else, or a bot** | Information only. Check bot findings against the code first, then pass on what doing it would mean and wait for the driver's call. |
 | **Merge conflict** | Tell the driver what conflicts in a line. Merge `<base>` in only when they say (`/pr-review` Step 1.5); never rewrite history without their yes. |
-| **PR merged or closed** | If `shots/<branch>` exists, run `bash ../pr-review/scripts/pr-shots.sh delete <branch>` (relative to this skill's folder) once. If refused (cloud git limits), leave it and say nothing. |
-| **Wake-up needing no action** | Say nothing. Never repeat open `/pr-review` decisions on wake-ups. |
+| **PR merged or closed** | Say nothing, unless a decision that held the merge was still unanswered: then say which. If `shots/<branch>` exists, run `bash ../pr-review/scripts/pr-shots.sh delete <branch>` (relative to this skill's folder) once. If refused (cloud git limits), leave it and say nothing. |
+| **Wake-up needing no action** | Say nothing, not even that nothing has changed. Never repeat open decisions because of a wake-up. |
+
+**CI is never news.** The app shows the driver a CI dot, and they want to hear when the PR is ready for them, which `/pr-review`'s close-out says once. Never report that CI is running, has passed, or failed and was fixed.
 
 ## Handling answers to PR questions
 
@@ -31,10 +33,10 @@ This skill is the second half of `/pr-review`, covering everything after the PR 
 4. **If unclear or raising something new:** ask again on the PR; never guess.
 5. **Apply and finish:**
    1. Sync the checkout to the latest pushed branch (`git fetch` and pull if behind — a woken session may be on a fresh container).
-   2. Apply the answers, run the repo's checks, push, and tell the driver in a line (`"<Name> answered Q1 a, Q2 b; applied in <sha>."`).
+   2. Apply the answers, run the repo's checks, and push.
    3. If code changed, run a `/pr-review` Step 2 review round on `<sha before answers>..HEAD` (or the whole branch if `<base>` was merged or rebased) and push fixes.
    4. If the answer was a plain comment (not a GitHub review) and `gh` is available, clear the lingering review request: `gh api -X DELETE repos/<owner>/<repo>/pulls/<n>/requested_reviewers -f 'reviewers[]=<login>'`.
-   5. Once no blocking question remains, mark a held draft PR ready (see [../pr-review/references/opening-pr.md](../pr-review/references/opening-pr.md)). Check HEAD's CI: an answer that changed no code triggers no new CI event, so if already green (or no CI), tell the driver straight away with `PushNotification` (`ToolSearch` if deferred; carry on if unsent); if CI is still running, wait for its wake-up event.
+   5. Once no blocking question remains, mark a held draft PR ready (see [../pr-review/references/opening-pr.md](../pr-review/references/opening-pr.md)). Then tell the driver, once, what was answered, what you did about it, and whether the PR is ready, in plain words rather than option letters or commit hashes.
 
 ## No scheduled check-ins
 

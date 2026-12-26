@@ -57,7 +57,7 @@ Clear:
 
 ### Reporting back after a longer task
 
-> The nightly backup is in place, and PR 212 is open for it. A script dumps the database at 02:00 each night, and a new test restores the latest dump into an empty database to prove it can be read back. That test passes locally. CI was still running when I finished, and I'll tell you if it fails. The backups aren't encrypted yet because that depends on the second decision below.
+> The nightly backup is in place, and PR 212 is open for it. A script dumps the database at 02:00 each night, and a new test restores the latest dump into an empty database to prove it can be read back. That test passes. The backups aren't encrypted yet because that depends on the second decision below.
 >
 > I need two decisions from you.
 >
