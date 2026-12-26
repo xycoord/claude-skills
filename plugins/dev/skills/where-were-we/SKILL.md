@@ -1,9 +1,9 @@
 ---
-name: catch-up
-description: Get the user back into this session after time away, with what it is for, where it stands now and what needs them. Use only when they ask ("catch me up", "catch up", "where were we?"), never because time has passed.
+name: where-were-we
+description: Get the user back into this session after time away, with what it is for, where it stands now and what needs them. Use only when they ask ("where were we?", "remind me what this is", "where had we got to?"), never because time has passed. For what other people have done, use the repo's own catch-up skill if it has one.
 ---
 
-# /catch-up
+# /where-were-we
 
 The user has been away and has lost the thread. Give them back what they need to carry on, checked against how things are now, not how the conversation left them.
 

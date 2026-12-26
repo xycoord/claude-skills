@@ -1,5 +1,5 @@
 {
   "name": "dev",
-  "description": "Independent opinions from several model families (/council), improving something round by round against a fixed measure (/hill-climb), and getting a branch to ready: review in rounds and a problem-first PR (/pr-review), trying the change in a browser (verify), looking after the PR (steward), cutting the bloat from skills and CLAUDE.md files (/trim-skills), and getting back into a session after time away (/catch-up)",
+  "description": "Independent opinions from several model families (/council), improving something round by round against a fixed measure (/hill-climb), and getting a branch to ready: review in rounds and a problem-first PR (/pr-review), trying the change in a browser (verify), looking after the PR (steward), cutting the bloat from skills and CLAUDE.md files (/trim-skills), and getting back into a session after time away (/where-were-we)",
   "author": { "name": "xycoord" }
 }
