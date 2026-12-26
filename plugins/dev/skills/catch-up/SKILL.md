@@ -19,12 +19,12 @@ Look, and change nothing: no pushes, rebases, comments, closing or cleaning up. 
 
 ## 2. Tell them
 
-Write for someone who remembers nothing of the conversation. Explain any name or label the session made up, or leave it out. Aim for under a minute's reading, in this order:
+Write for someone who remembers nothing of the conversation. Explain any name or label the session made up, or leave it out. Aim for a minute's reading, giving each PR a line, in this order:
 
 1. **What this is:** the problem and who has it, in a sentence or two.
-2. **Where it stands:** what is done, what isn't, and anything that changed while they were away. Give the result, not the history. Link the PRs.
-3. **What needs them:** each open question in full, with its context, options and your recommendation, the most important first. If there are more than three, ask the ones that hold up the work and name the rest in a line.
-4. **Next step:** the one thing you suggest doing now.
+2. **Where it stands:** what is done, what isn't, and anything that changed since their last message. Give the result, not the history. Link the PRs. Mention checks only if one is failing and you can't fix it.
+3. **What needs them,** the most important first: PRs to read or merge, things they said they would do, and each open question in full, with its context, options and your recommendation. If there are more than three questions, ask the ones that hold up the work and name the rest in a line.
+4. **Next step:** which of those to do first, or what you will do once they say so.
 
 If the work no longer looks needed, say that first, with the evidence, and ask whether to close it. Closing is always their call.
 
