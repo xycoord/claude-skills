@@ -5,9 +5,9 @@ description: Write up research in the notebook and publish it, covering what mak
 
 # Recording research
 
-The record is for the user, who may read it the day it's written or come back to it months later with the details forgotten. Either way they want to understand a result quickly, decide what to do about it, and be able to check that the experiment tested what it was meant to.
+The record is for the user, who may read it the day it's written or months later with the details forgotten. They want to understand a result quickly, decide what to do about it, and be able to check that the experiment tested what it was meant to.
 
-It's written as files in the research repo, and two web pages are built from those files. The notebook shows what's on `main`. Drafts shows each open pull request as the notebook would look once it merges, so that the user can review work before accepting it.
+It's written as files in the research repo, and two web pages are built from them. The notebook shows what's on `main`, and Drafts shows each open pull request as the notebook would look once it merges, so that the user can review it first.
 
 This page covers what to write. Two references cover the rest:
 
@@ -16,7 +16,7 @@ This page covers what to write. Two references cover the rest:
 
 ## What goes where
 
-Write each fact once, in the file that owns it. The home page, search and the links between pages are generated from those files.
+Write each fact once, in the file that owns it. The build generates everything else.
 
 An experiment is the record of one run: why it was run, what was compared, the result, the method, the checks and the examples. It starts as the plan and is finished when the run ends. It can change with the user's feedback until its PR merges. After that, only its figures can be redrawn, and a dated line can be added when later work changes how it reads.
 
@@ -28,7 +28,7 @@ A thread is one research question, and it's where the user decides what to belie
 
 The prose follows the style the user has set for your replies, and beyond that how it reads is your judgement. A write-up differs from a message in one way: it carries its own evidence. It explains the method, the terms and the checks without waiting to be asked, because the reader may have nothing else to go on.
 
-These are principles to think with, not a checklist. A small experiment won't need all of them, and an unusual one may need something they don't mention.
+These are principles to think with, not a checklist, and a small experiment won't need all of them.
 
 **Never print a number that no run produced.** If something wasn't measured or isn't known, say so.
 
@@ -38,13 +38,13 @@ Show enough of the method to judge the result: why the experiment was run, what 
 
 Give the reader the evidence as well as your reading of it. Real examples, distributions and links to the raw outputs let them disagree with you. Say how the examples were chosen, and include ones that went wrong.
 
-Say each thing once, where it's needed. A repeated claim is one more thing to read, and it can drift out of step with the original. Use the glossary's name for each thing, so that the reader never wonders whether two names mean the same. If a new name turns up, add it as a synonym so that search finds it.
+Use the glossary's name for each thing, so that the reader never wonders whether two names mean the same. If a new name turns up, add it as a synonym so that search finds it.
 
 ### When testing a hypothesis
 
-Claim what the evidence supports and no more. A claim gets quoted away from its page, so it needs its conditions and its comparison with it: what was measured, on what, and against what. The strength of the wording should match the strength of the evidence.
+A claim gets quoted away from its page, so it needs its conditions and its comparison with it: what was measured, on what, and against what. The wording should be as strong as the evidence and no stronger.
 
-Give a number something to stand against. An AUROC of 0.71 means little until the reader knows what doing nothing would score, what something trivial scores, and what the best reachable score is. Where one of those doesn't exist, say so.
+Give a number something to stand against. An AUROC of 0.71 means little until the reader knows what doing nothing would score, what something trivial scores, and what the best reachable score is.
 
 Be clear about what the uncertainty covers. The spread between seeds, the size of the test set and the difference between two arms answer different questions. Overlapping ranges don't show that two arms are the same.
 

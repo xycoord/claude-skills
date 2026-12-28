@@ -1,6 +1,6 @@
 # Notebook file format
 
-The research repo (`xycoord/ai-research`) is the source of truth. The notebook is one page built from these files by `scripts/build_notebook.py` and published as a pinned claude.ai artifact. Every fact is written once, in the file that owns it: run answers in the experiment, beliefs and next steps in the thread. Everything else is generated: the Threads home, the Next view, History's rows of runs, each experiment's "Since then" lines from the thread's History, the findings and leads listed on an experiment page, and search.
+The notebook is built from these files, and the build stops with the file and the reason when one breaks a rule here.
 
 ## Layout
 
@@ -20,11 +20,11 @@ IDs:
 - A finding id is `F-<slug>` and is unique across the repo.
 - A lead or open question id is `Q-<slug>`, also unique across the repo.
 
-Folders and files whose names start with `.` or `_`, and a `README.md` in `threads/`, are skipped, so notebook checkpoints and a note explaining a folder don't break the build.
+Folders and files whose names start with `.` or `_`, and a `README.md` in `threads/`, are skipped.
 
 ## Writing YAML fields
 
-- Quote prose fields, or write them as block scalars. YAML reads some unquoted words as other types, so `answer: No` becomes false, and it cuts an unquoted value at ` #`, taking the rest as a comment. Prose fields (`question`, `answer`, `short`, `claim`, `method`, `confidence`, `caveats`, `implication`, `retracted`, `action`, `settles`, `parked`, `line`, and the prediction's `text` and `how`) must be text, and the build stops on one that isn't, or on one that a ` #` cut short. A long field reads best as a folded block scalar:
+- Quote prose fields, or write them as block scalars. YAML reads some unquoted words as other types, so `answer: No` becomes false, and it cuts an unquoted value at ` #`, taking the rest as a comment. A long field reads best as a folded block scalar:
 
   ```yaml
   answer: >-
@@ -33,7 +33,7 @@ Folders and files whose names start with `.` or `_`, and a `README.md` in `threa
     All 3 seeds agree.
   ```
 
-- Dates are ISO dates, such as `2026-11-14`, in every date field. The build stops on any other form, such as `14 Nov`.
+- Dates are ISO dates, such as `2026-11-14`.
 - Numbers are numbers: `cost_gpu_min`, `cost_cpu_min`, `cost_usd` and `pr` unquoted, and `commit` a hash.
 
 ## threads/<thread-id>.md
@@ -137,8 +137,6 @@ Any section may be missing. The opening (the answer, or what was seen) comes fro
 Prose fields in the front matter and the write-up are Markdown.
 
 - Raw HTML is shown as text, exactly as written, so quoted model output such as `<think>` or `<s>` stays visible and nothing in a file can run on the page.
-- Inside fenced code blocks, `##` lines and `::fig` lines are just code: they don't start sections or place figures.
-
 - Links to other pages are hash links: `[the readout sweep](#E-2026-11-12-agg-sweep)`, `#F-<id>` for a finding, `#Q-<id>` for a next step, `#t-<thread-id>` for a thread. The build fails on a link to anything that doesn't exist.
 - Tokens go in backticks with their leading space kept, as `` ` Austin` ``. A code span that starts or ends with a space is set as a token; any other code span is set as code.
 - A test's answer that opens with Yes, No, Partly or No answer, followed by a full stop, comma or colon, has that verdict set in bold.
@@ -159,7 +157,6 @@ A figure is the arguments of one call into the design kit (`style:functional-des
 - A figure with `"bleed": true` uses the full page width.
 - A table is `{ "view": "table", "head": [...], "rows": [[...]], "numeric": [false, true, ...] }`. Numeric columns are right-aligned and keep their decimal places; `digits` fixes them. Cells that are strings may use inline Markdown, such as `**0.79**`.
 - Title and caption may use inline Markdown too, for tokens in particular.
-- The bookkeeping disclosure shows the values behind every dot, line and bar chart, so a reader can check a chart's numbers.
 
 A custom view draws anything the kit doesn't, from its own code. The JSON holds the data, and `figs/<name>.js` beside it holds the drawing code, as the body of `function (el, data)`: it fills `el` with the figure, using `data` from the JSON.
 
@@ -171,7 +168,7 @@ A custom view draws anything the kit doesn't, from its own code. The JSON holds 
 
 - The code runs in the notebook page, after the kit, so it can use the kit's helpers: `FD.draw` (draws at the container's width and redraws on resize), `FD.svg`, `FD.text`, `FD.col` (series colours), `FD.hit` (a hover target with the exact value) and `FD.esc` from charts.js, and `IV.tint`, `IV.key` and `IV.tok` from interp.js. It uses the kit's colour tokens, such as `var(--s1)`, never colours of its own. A view whose colours encode values marks `el` with `data-viz`.
 - `values` is optional: a table of the numbers behind the figure, shown in the bookkeeping disclosure like a kit chart's.
-- The build checks the code's syntax with `node --check` when node is installed, and refuses `</script` or `<!--` in it, which would end the page's script. Each custom view runs in its own script, so one that fails at run time shows an error in its own place and leaves the rest of the page working.
+- The build checks only the code's syntax. A view that fails at run time shows an error in its own place, so look at the built page.
 
 ## glossary.yaml
 
@@ -192,7 +189,7 @@ conventions:
   - Tokens are written in monospace, not quotes, with their leading space kept.
 ```
 
-Search in the notebook expands a query through these synonyms, so "mean aggregation" finds mean-pool experiments, and says which names it also matched.
+Search uses the synonyms, so "mean aggregation" finds mean-pool experiments.
 
 ## notebook.yaml
 

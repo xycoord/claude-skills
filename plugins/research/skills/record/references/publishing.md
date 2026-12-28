@@ -10,7 +10,7 @@ Before pushing a change to the notebook's files, build a preview from your check
 uv run <record skill>/scripts/build_notebook.py <repo> -o <scratchpad>/notebook.html
 ```
 
-The build stops on anything it can't show and names the file. Fix every error, and look at the warnings too, because each one is something a reader would miss.
+Fix every error, and look at the warnings too, because each one is something a reader would miss.
 
 ## Pushing a plan or status to `main`
 
@@ -32,7 +32,7 @@ A redrawn figure goes on the experiment's own branch if its PR is still open. Ot
 
 ## Publishing
 
-The addresses of both pages are in `notebook.yaml`, as `artifact` and `drafts`. Each page is rebuilt in full every time, so you never need to merge two versions. When several pushes come within a few minutes of each other, publish once, after the last.
+The addresses of both pages are in `notebook.yaml`, as `artifact` and `drafts`. When several pushes come within a few minutes of each other, publish once, after the last.
 
 To publish either page, first fetch the live artifact's current version with whichever artifact tools the session has, because a publish has to name or have read the version it replaces. Then publish the built file to the same address. Send the file from disk where the tools allow it, and don't read the whole live page, because it's too big to pass through the conversation. If the publish is refused because another session got there first, build again from the latest commits and retry.
 

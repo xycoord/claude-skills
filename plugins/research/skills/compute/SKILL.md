@@ -5,11 +5,11 @@ description: Run research compute on Runpod, with the rules that protect the use
 
 # Compute on Runpod
 
-The user pays for this compute themselves, from a prepaid balance with no card on file and automatic top-up turned off. That balance is the only hard limit. Within it, how you use compute is up to you, as long as you follow the rules below.
+The user pays for this compute themselves, from a prepaid balance with no card on file and no automatic top-up. That balance is the only hard limit.
 
 ## Rules
 
-**Every pod must delete itself.** The commands for development pods and jobs below take care of this. If you write your own, it needs three things: a fixed deadline that a restart can't push back, a delete that keeps retrying until Runpod confirms it, and nothing that repeats the work when the container restarts. Without the delete, a container whose main process exits will restart in a loop and keep billing.
+**Every pod must delete itself.** The commands below take care of this. If you write your own, it needs a fixed deadline that a restart can't push back, a delete that keeps retrying until Runpod confirms it, and nothing that repeats the work after a restart. A container whose main process exits restarts in a loop and keeps billing.
 
 Check every launch. A pod that gets stuck pulling its image never starts counting down to its deadline. Within about 30 minutes, confirm that it's running, from its `started` report or with `stream-pod-logs`, and delete it if it isn't. For an unattended job, also schedule a check for its latest deletion time, and delete the pod if it's still there.
 
@@ -19,13 +19,13 @@ Stay within the budget. The repo's `CLAUDE.md` gives a soft daily budget. Before
 - what the pods still running could cost;
 - the worst case for this launch. A job's pod can live for `MAX_HOURS`, plus 1 hour, plus `RESCUE_MINUTES`, which is 120 unless you set it. Shorten that on expensive pods.
 
-Ask the user before going over the budget. Check `get-balance` too, and ask if the balance wouldn't cover the worst case of this launch and everything already running, because every pod stops when it reaches $0. Give the hourly price whenever you ask for approval. For a launch that doesn't need approval, record the price in the PR's launch log, or in your final message if there is no PR, so that you don't interrupt the user.
+Ask the user before going over the budget, or if `get-balance` wouldn't cover the worst case of this launch and everything already running. Give the hourly price when you ask. If a launch doesn't need approval, put the price in the PR's launch log, or in your final message if there is no PR.
 
 Name everything you create `claude-…`, and leave project details out of the name, because Runpod can see it.
 
 **Only delete what's yours to delete.** Runpod's own instructions limit you to resources made in this conversation, but the user's `CLAUDE.md` extends that to anything named `claude-…`. You can delete one of those when this conversation made it, a job report names it, it's past its deadline, or the user asks. Leave everything else alone and mention it to the user.
 
-Clean up endpoints and volumes yourself, because they have no deadline. Give endpoints `workersMin: 0`. When the work is done, delete them, or tell the user they're still there and what they cost each month.
+Endpoints and volumes have no deadline, so clean them up yourself. Give endpoints `workersMin: 0`. When the work is done, delete them, or tell the user what they're costing each month.
 
 Keep secrets safe. **Use Secure Cloud only.** Give secrets only to Runpod's official images or ones you built, and never expose a port that runs a service without a login.
 
@@ -35,7 +35,7 @@ Some tools are blocked on purpose, including those for templates, changing or de
 
 CPU work goes in the cloud session by default. A CPU pod (`cpu: {id: cpu3c, vcpuCount: 2}`, $0.06 an hour) is for work that won't fit there or needs to outlast it.
 
-When choosing a GPU, remember that the user wants compute to be cost-efficient, judged by the cost of the whole run and not the hourly price. They don't want an awkward implementation to save a little money, so pay somewhat more when it avoids splitting a model across cards, fighting library support or rewriting working code. Check live prices and stock before deciding. Newer cards can be good value but may have patchy library support: the RTX PRO 6000 has caused trouble with vLLM and SGLang, so try the exact model briefly before committing to a long run. Avoid MIG slices, which can't report their own memory.
+The user wants compute to be cost-efficient, judged by the cost of the whole run and not the hourly price. They don't want an awkward implementation to save a little money, so pay somewhat more when it avoids splitting a model across cards, fighting library support or rewriting working code. Check live prices and stock before deciding. Newer cards can be good value but may have patchy library support: the RTX PRO 6000 has caused trouble with vLLM and SGLang, so try the exact model briefly before committing to a long run. Avoid MIG slices, which can't report their own memory.
 
 Stock changes quickly. "No instances available" means there's no capacity, not that the request was wrong. Needing several tries across GPU types and data centres is normal.
 
@@ -55,7 +55,7 @@ Use this for debugging, exploring a loaded model, or a run you'll watch. The pod
 }
 ```
 
-- Work through `exec-pod`, and use `delete-pod` when you're done.
+- Delete the pod when you're done, without waiting for the deadline.
 - To extend the deadline, run `echo <unix time> > /deadline.new && mv /deadline.new /deadline`, then check it with `cat /deadline`. If the container restarts, the deadline goes back to `DEADLINE`.
 - Upload anything worth keeping to Hugging Face before the deadline, because the disk is deleted with the pod. Edit code in the session's checkout and then push it, or `git apply` it on the pod, because changes made only on the pod are lost too.
 - Add `HF_TOKEN` and `GITHUB_TOKEN`, as in the job below, only if the work needs them.
@@ -104,9 +104,9 @@ Set `PR` to a pull request in `REPO` and the job will comment there when it star
 ## Facts worth knowing
 
 - For about 30 seconds after a create, `exec-pod` answers 404 and then 409. Each call waits at most 25 seconds, so run anything longer with `nohup … > log &`.
-- The image has PyTorch but not `huggingface_hub`, which `job.sh` installs. Version 2.4, the one pip gave when this was written, has no `upload_large_folder`, so use `HfApi().upload_folder`.
+- The image has PyTorch but not `huggingface_hub`, which `job.sh` installs. Version 2 of it has no `upload_large_folder`, so use `HfApi().upload_folder`.
 - A container restart wipes the container's disk. Only a network volume or Hugging Face survives it.
-- When the balance reaches $0, Runpod stops every pod. Pods without a network volume lose their data, and network volumes are eventually deleted too, so upload results as they're produced.
+- When the balance reaches $0, Runpod stops every pod, and those without a network volume lose their data. Upload results as they're produced.
 - Gated models download with the pod's `HF_TOKEN`, provided the user has accepted the licence. A 403 means they haven't.
 - To read the private results dataset in the session, use `huggingface_hub` with `HF_TOKEN` unset, because the network adds the token itself. Reduce anything big, such as a 70B model's activations, on the pod before bringing it here.
 - The results dataset's history is the backup. **Never squash or rewrite it.** Deleting obsolete files is fine, because the history keeps them.
