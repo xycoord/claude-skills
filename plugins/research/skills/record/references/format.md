@@ -10,7 +10,7 @@ experiments/<experiment-id>/
     README.md                     the fixed record of one run
     figs/<name>.json              figures the README shows (optional)
 glossary.yaml                     the project's terms, names and synonyms
-notebook.yaml                     the notebook's settings (title, the notebook's and Drafts page's URLs)
+notebook.yaml                     the notebook's settings (title and the notebook's URL)
 ```
 
 IDs:
@@ -105,10 +105,11 @@ prediction:                                       # test mode only, written befo
   held: true                                      # after the run: true | false | partly (left out for No answer)
   how: last-token beat mean-pool by 0.21 macro-F1
 commit: a1b2c3d
-pr: 12                                            # ai-research PR number, optional
+pr: 12                                            # ai-research PR that received the job reports, optional
 results: [runs/claude-agg-sweep-1, runs/claude-agg-sweep-2]   # paths in the HF dataset xycoord/research-results
 cost_usd: 3.80
 rerun: uv run probes/readout_sweep.py -c configs/E-2026-11-12-agg-sweep.yaml
+reviewed: { date: 2026-11-14, commit: "d4e5f6a" }   # only once the user has accepted the result: when, and the commit they accepted
 since:                                            # dated lines added when later work changes how this reads
   - { date: 2026-11-14, line: "The result was replicated on convincing-game, with a smaller gap." }
 amended:                                          # changes to the plan made before the real run, each dated; shown at the end of Method
@@ -120,6 +121,7 @@ Sections:
 
 - Test mode: `## Why we ran it`, `## What was compared`, `## Result`, `## Method`, `## Checks`, `## Examples`, `## Caveats`.
 - Explore mode: `## Why we looked`, `## The data`, `## Patterns`, `## Looked at and found nothing`, `## Method`.
+- Either mode, after those: `## If accepted`, with the changes the result would make to findings and History, until the user accepts it, and `## Launch log`, a table of every run with its id, where it ran, its worst-case cost, how it ended and what it cost.
 
 Any section may be missing. The opening (the answer, or what was seen) comes from the front matter, not a section. `###` headings inside a section are fine, for example one per pattern. The notebook adds the rest of the page itself: Since then (the `since` lines plus later changes of belief from the thread's History), the prediction under Why we ran it, the findings that cite the run, and for exploration the Leads whose `from` names it.
 
@@ -128,9 +130,10 @@ Any section may be missing. The opening (the answer, or what was seen) comes fro
 ### What to fill in at each stage
 
 - Planned: everything known before the run, with `status: planned`. Leave out `answer`, `held`, `how`, `commit`, `results` and `cost_usd`. In the thread, add `experiment: <id>` to the experiment's Next entry, adding the entry if there isn't one, and keep it `state: open`. A new thread begins with only `id`, `title` and `next`. Add any new term to the glossary. An amendment before the real run is a dated line in `amended`, with the plan edited to match.
-- Running, for a run of more than about ten minutes: `status: running`, `started` and `pr`, and `state: running` on the Next entry. A shorter run stays planned until it's written up.
-- Done: `status: done`, `answer`, `commit` (the one that ran), `results`, `cost_usd` (the total from the launch log) and `rerun`. A test's answer opens with Yes, No, Partly or No answer, the last for a run that couldn't tell. `held` says whether the prediction held, and `how` explains it. For No answer, leave `held` out and say why in `how`. Check that `prediction.text` and `written` still match the plan's commit on `main`. In the thread, update the findings and History, remove the experiment's Next entry if the result answers it or reopen it without the experiment if it doesn't, and add what should come next. A lead from an exploration has `lead: true` and `from: <id>`.
-- Abandoned before anything was launched: `status: abandoned` and a one-line `answer` saying why, pushed to `main`, with the experiment taken off its Next entry. If anything was launched, write it up through the PR like any other experiment.
+- Running, for a run of more than about ten minutes: `status: running` and `started`, with `pr` if there is one, and `state: running` on the Next entry. A shorter run stays planned until it's written up.
+- Done: `status: done`, `answer`, `commit` (the one that ran), `results`, `cost_usd` (the total from the launch log) and `rerun`. A test's answer opens with Yes, No, Partly or No answer, the last for a run that couldn't tell. `held` says whether the prediction held, and `how` explains it. For No answer, leave `held` out and say why in `how`. Check that `prediction.text` and `written` still match the plan's commit on `main`. Put changes to findings and History under *If accepted*. In the thread, remove the experiment's Next entry if the result answers it or reopen it without the experiment if it doesn't, and add what should come next. A lead from an exploration has `lead: true` and `from: <id>`.
+- Accepted: `reviewed`, with *If accepted* moved into the thread. The build compares the experiment with that commit, leaving out `since`, `reviewed` and *If accepted*. If the figures have changed, it marks them. If anything else has, it marks the result, and stops if a finding or History line rests on it.
+- Abandoned before anything was launched: `status: abandoned` and a one-line `answer` saying why, pushed to `main`, with the experiment taken off its Next entry. If anything was launched, write it up like any other experiment.
 
 ## Text in either file
 
@@ -196,7 +199,6 @@ Search uses the synonyms, so "mean aggregation" finds mean-pool experiments.
 ```yaml
 title: ai-research notebook
 artifact: https://claude.ai/artifact/<id>        # the pinned notebook; every session publishes here
-drafts: https://claude.ai/artifact/<id>          # the pinned Drafts page: open pull requests before they merge
 last_visit: null                                  # optional: date used to mark changes as new
 repo: xycoord/ai-research                         # optional: the GitHub repo that links point to (this is the default)
 results: xycoord/research-results                 # optional: the Hugging Face dataset that results paths are in (this is the default)

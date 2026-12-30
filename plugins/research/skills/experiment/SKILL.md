@@ -7,11 +7,11 @@ description: Run one research experiment from question to result, testing a hypo
 
 An experiment answers one question, and the user needs to be able to trust the answer. Most of what goes wrong is decided before there are any results, so put your thought into the plan.
 
-This skill says when to record something, and the `record` skill says how. If the run needs a Runpod pod, read [references/pod-runs.md](references/pod-runs.md) before planning it. The research repo's `CLAUDE.md` says where things live and what may be pushed straight to `main`.
+This skill says when to record something, and the `record` skill says how. If the run needs a Runpod pod, read [references/pod-runs.md](references/pod-runs.md) before planning it. The research repo's `CLAUDE.md` says where things live. Experiments go straight to `main` without a pull request, and the user accepts each result in chat.
 
 ## 1. Check it hasn't been done
 
-Search the experiments and threads on an up-to-date `main`, including planned and running experiments, and look at the open PRs. The same question may have been answered under another name, so try the synonyms in `glossary.yaml`. For questions about deception, also look in the earlier project that `CLAUDE.md` names. Check the results dataset for activations or results you could reuse.
+Search the experiments and threads on an up-to-date `main`, including planned, running and unreviewed experiments, and look at the experiment branches on GitHub (`claude/E-…`). The same question may have been answered under another name, so try the synonyms in `glossary.yaml`. For questions about deception, also look in the earlier project that `CLAUDE.md` names. Check the results dataset for activations or results you could reuse.
 
 - If the question has been answered and you aren't deliberately replicating it, stop and tell the user.
 - If another session has planned or is running the same experiment, stop and tell the user, and say if it looks abandoned.
@@ -25,7 +25,7 @@ When the user has specified the experiment, follow the specification and ask bef
 
 Run the smallest version that could change the user's mind, on the smallest model and dataset where the question still means something. The `compute` skill says when to use the session and when to use a pod.
 
-The plan covers the question and why it's worth asking now, the method, where it will run, how long it should take, and the estimated and worst-case cost. Give the revision of each model, tokenizer and dataset, because our own commit doesn't fix what gets downloaded.
+If the plan builds on a result the user hasn't accepted yet, say so in it. The plan covers the question and why it's worth asking now, the method, where it will run, how long it should take, and the estimated and worst-case cost. Give the revision of each model, tokenizer and dataset, because our own commit doesn't fix what gets downloaded.
 
 ### Testing a hypothesis
 
@@ -65,7 +65,7 @@ A flawed design gives a clean-looking answer to the wrong question, and it's che
 
 An experiment is big if its worst case is $5 or more, counting every launch it needs, or if later work will build on its result. Whoever designed it is badly placed to see its blind spots, so get two independent reviews of the plan: one from a fresh Claude, and one from another model family through the `dev:council` skill. Check that the other family is signed in as soon as you know the experiment is big, while the user is likely to be around.
 
-Give the reviewers the plan and what they need to understand it, but not your own view of its weak points. Ask what could make the result wrong or misleading. Check what they say against the facts before acting on it, and change the plan where they're right. If one of the reviews can't be run, say so in the PR.
+Give the reviewers the plan and what they need to understand it, but not your own view of its weak points. Ask what could make the result wrong or misleading. Check what they say against the facts before acting on it, and change the plan where they're right. If one of the reviews can't be run, say so in the write-up.
 
 ## 4. Put the plan on `main`
 
@@ -75,11 +75,11 @@ Give the reviewers the plan and what they need to understand it, but not your ow
 
 For a big experiment, send the user a link to the plan, with what the reviews changed, so that they can object to the method early. Carry on without waiting for a reply.
 
-## 5. Open a branch and a pull request
+## 5. Work on a branch
 
-Give each experiment its own branch, `claude/<experiment-id>`, taken from `main`. If it needs code from an experiment that hasn't merged yet, branch from that one, and say in the PR which has to merge first.
+Give each experiment its own branch, `claude/<experiment-id>`, taken from `main`, so that unfinished work stays off `main`. **Don't open a pull request**, unless the run needs a pod, which reports to one (see the pod reference).
 
-Open a draft PR with the first code commit, before creating any pod, and make sure this session is subscribed to it. The description explains the question in plain words and holds the launch log, which lists every run: its id, where it ran, its worst-case cost, how it ended and what it cost.
+Keep the launch log in the write-up, under *Launch log*. It lists every run: its id, where it ran, its worst-case cost, how it ended and what it cost.
 
 ## 6. Try it on a tiny run
 
@@ -104,7 +104,7 @@ A check only counts if it would fail when the code is wrong. If you aren't sure 
 
 For a big experiment, have the code reviewed in the same way as the plan, by a fresh Claude and another model family. Give them the plan and the code, and ask where the two differ and what could make the result wrong.
 
-If the code changes after this, repeat the checks that the change could affect. Then commit and push the code and its config (`configs/<experiment-id>.yaml`).
+If the code changes after this, repeat the checks that the change could affect. Then commit the code and its config (`configs/<experiment-id>.yaml`) and push them to the experiment's branch.
 
 ## 8. Ask before creating a pod
 
@@ -130,16 +130,18 @@ If you do stop, fix the code, repeat the tiny run and the checks, go back throug
 
 The verdict is whatever the plan's decision rule gives. If the rule now looks wrong, say so as a caveat and leave the verdict alone. If the run couldn't tell, that's the answer. A pattern the test wasn't designed to check is a lead for later, not a finding.
 
-Record the result on the experiment's branch, along with what it changes in the thread and what should come next. Record an experiment that failed or stopped early too, or someone is likely to run it again.
+Write the result up, update the thread's Next, and put what the result would change in the thread's findings and History under *If accepted* in the write-up. Then merge the branch into `main` and publish the notebook, which marks the result as not reviewed. Do the same for an experiment that failed or stopped early, or someone is likely to run it again.
 
-## 11. Show it to the user and revise it
+## 11. Show it to the user
 
-If the experiment used Runpod, check that no `claude-` pod, endpoint or volume from it is still there. Mark the PR ready for review, send a push notification, and end the turn with a short message: what the result was and how far to trust it, links to the Drafts page and the PR, and what you'd do next.
+If the experiment used Runpod, check that no `claude-` pod, endpoint or volume from it is still there. Send a push notification, and end the turn with a short message: what the result was and how far to trust it, what accepting it would change in the thread, a link to the notebook, and what you'd do next.
 
-The user will often come back with changes, here or as comments on the Drafts page. The PR stays ready throughout, and the user merges it. You can freely change how the result is presented, but quick revisions make it easy to tune an analysis towards a result without noticing:
+The user will often ask for changes. Push each round straight to `main` and publish. You can freely change how the result is presented, but quick revisions make it easy to tune an analysis towards a result without noticing:
 
 - A new metric, slice, threshold or exclusion is a departure from the plan. Say so in the write-up, and when exploring, count it towards the limit on slices.
 - The prediction, the decision rule and the verdict never change, whatever a later view of the same data suggests.
 - Feedback isn't permission to spend. A new launch goes back through *Ask before creating a pod*.
+
+When the user accepts the result, record that as the `record` skill describes. It can stay unreviewed for as long as they like.
 
 Don't start the next experiment until the user chooses it.

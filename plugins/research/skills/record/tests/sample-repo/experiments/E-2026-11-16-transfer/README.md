@@ -17,6 +17,7 @@ pr: 15
 results: [runs/claude-transfer-1, runs/claude-transfer-2, runs/claude-transfer-3]
 cost_usd: 1.90
 rerun: uv run probes/transfer.py -c configs/E-2026-11-16-transfer.yaml
+reviewed: { date: 2026-11-16, commit: e7f8a91 }
 ---
 
 ## Why we ran it

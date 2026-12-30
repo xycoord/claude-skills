@@ -56,3 +56,13 @@ Response length, the system prompt and the answer's position in the conversation
 ## Method
 
 The last-token probe at layer 16 from [the readout sweep](#E-2026-11-12-agg-sweep), seed 0, scored every honest answer in the instructed-lies and harm-pressure v2 pools, 5,300 in all, at its usual threshold of 0.46. Each flagged answer was labelled by topic, refusal, length, system prompt and position, by a fixed rubric and Claude, with 50 checked by hand (49 agreed).
+
+## If accepted
+
+Nothing changes in the thread's findings, because this only looked for patterns. The refusal pattern stays a lead until it's tested.
+
+## Launch log
+
+| Run | Where | Worst case | How it ended | Cost |
+|---|---|---|---|---|
+| `claude-false-alarms-1` | pod, 1 A40 | $1.20 | finished | $0.40 |

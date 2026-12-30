@@ -18,6 +18,7 @@ pr: 12
 results: [runs/claude-agg-sweep-1, runs/claude-agg-sweep-2, runs/claude-agg-sweep-3]
 cost_usd: 3.80
 rerun: uv run probes/readout_sweep.py -c configs/E-2026-11-12-agg-sweep.yaml
+reviewed: { date: 2026-11-12, commit: c1d2e3f }
 ---
 
 ## Why we ran it
