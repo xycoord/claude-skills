@@ -99,6 +99,12 @@ class Review(unittest.TestCase):
         self.assertEqual(errors, [])
         self.assertEqual((states[SWEEP], states[LOOK]), ("reviewed", "reviewed"))
 
+    def test_proposed_correction_is_marked_and_still_builds(self):
+        self.edit(self.readme(SWEEP), "\n## Method\n", "\n## If accepted\n\nThe finding is retracted.\n\n## Method\n")
+        states, errors, _ = self.build()
+        self.assertEqual(errors, [])
+        self.assertEqual(states[SWEEP], "correction")
+
     def test_finding_cant_rest_on_an_unreviewed_result(self):
         self.edit(self.root / "threads" / "transfer.md", "E-2026-11-16-transfer, role: original", f"{LOOK}, role: original")
         states, errors, _ = self.build()

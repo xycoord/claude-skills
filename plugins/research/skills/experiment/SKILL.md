@@ -79,7 +79,7 @@ For a big experiment, send the user a link to the plan, with what the reviews ch
 
 Give each experiment its own branch, `claude/<experiment-id>`, taken from `main`, so that unfinished work stays off `main`. **Don't open a pull request**, unless the run needs a pod, which reports to one (see the pod reference).
 
-Keep the launch log in the write-up, under *Launch log*. It lists every run: its id, where it ran, its worst-case cost, how it ended and what it cost.
+Keep the launch log in the write-up on the branch, under *Launch log*. It lists every run: its id, where it ran, its worst-case cost, how it ended and what it cost.
 
 ## 6. Try it on a tiny run
 

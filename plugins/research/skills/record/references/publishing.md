@@ -26,7 +26,7 @@ Build a preview, stage the files by path, and check with `git diff --cached --st
 
 ## Merging a finished experiment
 
-Write the result up on the experiment's branch. Pushing the plan and status has moved `main`, so merge `origin/main` into the branch first. If there are conflicts, take `main`'s version of the plan and never edit the prediction. In the thread, keep every Next entry from both sides.
+Write the result up on the experiment's branch. Pushing the plan and status has moved `main`, so merge `origin/main` into the branch first. If there are conflicts, take `main`'s version of the plan and never edit the prediction. In the thread, keep `main`'s findings and History, and every Next entry that's still open on either side. If a finding changed, check that *If accepted* still fits it.
 
 Push the branch, then merge it from the copy of `main` with `git merge --no-ff origin/<branch>`, check it and push as above. If `main` has moved, start again from the new `origin/main` and don't rebase. Don't squash it either, because the write-up names the exact commit that ran.
 

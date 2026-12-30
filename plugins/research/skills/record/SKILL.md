@@ -37,7 +37,7 @@ When the user accepts a result:
 3. Move what *If accepted* says into the thread as it's written, and delete the section.
 4. Push to `main` and publish.
 
-If an accepted result turns out to be wrong, add a dated `since` line to it straight away and tell the user. Changing the finding, or the write-up itself, waits for them to accept the correction. Then commit the corrected write-up, name that commit in `reviewed` in a second commit along with the changes to the thread, and push both together. If `main` has moved, merge it and don't rebase, because a rebase changes the commit you named.
+If an accepted result turns out to be wrong, add a dated `since` line to it straight away, put the changes you propose to the write-up, finding and History in a new *If accepted* section, and tell the user. The notebook then lists it for review again, and marks it wherever a finding rests on it. Once they accept the correction, commit the corrected write-up, name that commit in `reviewed` in a second commit along with the changes to the thread, and push both together. If `main` has moved, merge it and don't rebase, because a rebase changes the commit you named.
 
 ## What makes a good write-up
 
@@ -87,7 +87,7 @@ Next is your recommendation, best first. Each entry says what would answer the q
 
 Show each result in whichever form makes it clearest. The pages take their look from `style:functional-design`. If one of its charts fits, use that, and if none does, draw your own view following its principles.
 
-When the user wants a different view of a result already in the record, you can redraw its figure without a new experiment. A redraw changes only how existing numbers are shown, and the text only where it describes the figure. The result must still read the same, so keep every condition, baseline and error bar it depends on, and don't change a scale in a way that changes what the figure seems to say. If the user asks for something that would, tell them, and ask how they'd like it recorded. The notebook marks a figure redrawn after the result was accepted, until the user accepts it again. A figure that needs a number the record doesn't have is a new analysis, and the `experiment` skill applies.
+When the user wants a different view of a result already in the record, you can redraw its figure without a new experiment. A redraw changes only how existing numbers are shown, and any words about it go in the figure's own caption, because changing an accepted write-up needs another acceptance. The result must still read the same, so keep every condition, baseline and error bar it depends on, and don't change a scale in a way that changes what the figure seems to say. If the user asks for something that would, tell them, and ask how they'd like it recorded. The notebook marks a figure redrawn after the result was accepted, until the user accepts it again. A figure that needs a number the record doesn't have is a new analysis, and the `experiment` skill applies.
 
 ## Examples
 

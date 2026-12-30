@@ -18,7 +18,7 @@ Add a line to the write-up's *Launch log* and push it before creating each pod, 
 
 ## Open a PR for the reports
 
-A job reports by commenting on a pull request, and that's what wakes this session. Before the first job, open a draft PR from the experiment's branch, saying that it only receives job reports and that the user doesn't need to merge it. Subscribe this session to it. Close it once the last report is in and the branch has been merged into `main`, if GitHub hasn't already.
+A job reports by commenting on a pull request, and that's what wakes this session. Before the first job, open a draft PR from the experiment's branch, saying that it only receives job reports, so nobody needs to review or merge it. Subscribe this session to it. Close it once the last report is in and the branch has been merged into `main`, if GitHub hasn't already.
 
 ## Launch and check
 

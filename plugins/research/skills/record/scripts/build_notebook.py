@@ -375,7 +375,8 @@ def changed_since(root: Path, d: Path, commit, now_text):
 
 
 def review_state(root: Path, d: Path, e, text, p: Problems, c: Check, can_compare):
-    """An experiment's review: None (nothing to review yet), "unreviewed", "reviewed", or, if it has changed since, "figures" or "text"."""
+    """An experiment's review: None (nothing to review yet), "unreviewed", "reviewed", or, if it has changed since, "figures" or "text".
+    load() adds "correction", for an accepted result with a proposed change."""
     readme, r = e["_path"], e.get("reviewed")
     if r is None:
         return "unreviewed" if e.get("status") in FINISHED else None
@@ -631,7 +632,7 @@ def load(root: Path, p: Problems):
         if e["review"] == "unreviewed" and IF_ACCEPTED not in found:
             p.warn(readme, f"is unreviewed but has no ## {IF_ACCEPTED} section saying what accepting it would change")
         if e["review"] == "reviewed" and IF_ACCEPTED in found:
-            p.warn(readme, f"has been accepted, so its ## {IF_ACCEPTED} section should have been moved into the thread")
+            e["review"] = "correction"  # accepted as it stands, with a change to it waiting for the user
         order = SECTIONS.get(e.get("mode"), []) + [IF_ACCEPTED, LAUNCH_LOG]
         extra = [k for k in found if k not in order]
         for k in extra:
@@ -645,7 +646,7 @@ def load(root: Path, p: Problems):
     def needs_review(eid):
         """Why nothing in a thread may rest on this experiment yet, or None if it may."""
         state = ids[eid]["review"] if eid in ids else "reviewed"
-        return {"reviewed": None, "figures": None, "text": "has changed since the user accepted it"}.get(state, "hasn't been accepted by the user")
+        return {"reviewed": None, "correction": None, "figures": None, "text": "has changed since the user accepted it"}.get(state, "hasn't been accepted by the user")
 
     # Threads.
     tdir = root / "threads"
@@ -1116,7 +1117,7 @@ const expLink = (id, text) => EXP[id] ? `<a href="#${esc(id)}">${text || esc(sho
 const threadActivity = t => [...t.findings.map(f => f.date), ...t.history.map(h => h.date), ...NB.experiments.filter(e => e.thread === t.id).map(e => e.date)].map(String).sort().pop() || "";
 const threadsByActivity = () => [...NB.threads].sort((a, b) => threadActivity(b).localeCompare(threadActivity(a)));
 // Results the user hasn't accepted say so wherever they appear.
-const REVIEW = { unreviewed: "Not reviewed", figures: "Figures changed since review", text: "Changed since review" };
+const REVIEW = { unreviewed: "Not reviewed", correction: "Correction to review", figures: "Figures changed since review", text: "Changed since review" };
 const mark = e => e && REVIEW[e.review] ? `<b class="warn">${REVIEW[e.review]}</b>` : "";
 const marked = e => mark(e) ? ` ${mark(e)}.` : "";
 const toReview = es => es.filter(mark).sort((a, b) => String(ran(b)).localeCompare(String(ran(a))));
@@ -1275,6 +1276,7 @@ function viewExperiment(e) {
   const ml = e.status === "retracted" ? two(explore ? "What was seen" : "Answer", `<span class="crit">Retracted</span>`) : e.status === "abandoned" ? two(explore ? "What was seen" : "Answer", "Abandoned") : explore ? "What was seen" : "Answer";
   if (mark(e)) h += sec("Review", `<p>${mark(e)}. ${{
     unreviewed: "Logan hasn't accepted this result yet, so no finding rests on it.",
+    correction: `Logan accepted this result on ${day((e.reviewed || {}).date)}. A correction to it is waiting for them, under If accepted.`,
     figures: `The figures have changed since Logan accepted this result on ${day((e.reviewed || {}).date)}. The write-up hasn't.`,
     text: `The write-up has changed since Logan accepted this result on ${day((e.reviewed || {}).date)}.` }[e.review]}</p>`);
   if (opening) h += sec(ml, `<p class="lead">${opening}</p>`);

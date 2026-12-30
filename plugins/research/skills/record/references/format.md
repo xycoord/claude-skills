@@ -121,7 +121,7 @@ Sections:
 
 - Test mode: `## Why we ran it`, `## What was compared`, `## Result`, `## Method`, `## Checks`, `## Examples`, `## Caveats`.
 - Explore mode: `## Why we looked`, `## The data`, `## Patterns`, `## Looked at and found nothing`, `## Method`.
-- Either mode, after those: `## If accepted`, with the changes the result would make to findings and History, until the user accepts it, and `## Launch log`, a table of every run with its id, where it ran, its worst-case cost, how it ended and what it cost.
+- Either mode, after those: `## If accepted`, with the changes the result would make to findings and History, until the user accepts it (or a proposed correction, if they already have), and `## Launch log`, a table of every run with its id, where it ran, its worst-case cost, how it ended and what it cost.
 
 Any section may be missing. The opening (the answer, or what was seen) comes from the front matter, not a section. `###` headings inside a section are fine, for example one per pattern. The notebook adds the rest of the page itself: Since then (the `since` lines plus later changes of belief from the thread's History), the prediction under Why we ran it, the findings that cite the run, and for exploration the Leads whose `from` names it.
 
