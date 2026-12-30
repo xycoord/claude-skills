@@ -64,7 +64,7 @@ A flawed design gives a clean-looking answer to the wrong question, and it's che
 
 ### Independent review for big experiments
 
-An experiment is big if it will need the user's approval to spend, or if later work will build on its result. Whoever designed it is badly placed to see its blind spots, so get two independent reviews of the plan: one from a fresh Claude, and one from another model family through the `dev:council` skill. Check that the other family is signed in as soon as you know the experiment is big, while the user is likely to be around.
+An experiment is big if its worst case is $5 or more, counting every launch it needs, or if later work will build on its result. Whoever designed it is badly placed to see its blind spots, so get two independent reviews of the plan: one from a fresh Claude, and one from another model family through the `dev:council` skill. Check that the other family is signed in as soon as you know the experiment is big, while the user is likely to be around.
 
 Give the reviewers the plan and what they need to understand it, but not your own view of its weak points. Ask what could make the result wrong or misleading. Check what they say against the facts before acting on it, and change the plan where they're right. If one of the reviews can't be run, say so in the PR.
 
@@ -107,19 +107,13 @@ For a big experiment, have the code reviewed in the same way as the plan, by a f
 
 If the code changes after this, repeat the checks that the change could affect. Then commit and push the code and its config (`configs/<experiment-id>.yaml`).
 
-## 8. Ask before spending much
+## 8. Ask before creating a pod
 
-An experiment's worst case is everything it has spent so far, plus the worst case of every launch it still needs. A run in the session costs nothing, so it never needs a yes.
+A run in the session costs nothing, so it doesn't need a yes. **Every pod does, relaunches included**, as the `compute` skill describes.
 
-Asking comes after the checks, so that the user is approving tested code with a measured cost. If the checks themselves need a pod that meets one of the conditions below, ask before launching it.
+Asking comes after the checks, so that the user is approving tested code with a measured cost. If the checks themselves need a pod, ask for that one first.
 
-You can go ahead without asking unless one of these is true. **If one is, ask first:**
-
-- The worst case is $5 or more.
-- Two launches have already failed, and this would be another. A launch failed if it created a pod and didn't deliver usable results.
-- The `compute` skill's rules on the daily budget or the balance say to ask.
-
-To ask, send a push notification with the question, the most you might spend (the plan's worst case plus one relaunch), the hourly price, a link to the plan on GitHub and, for a big experiment, what the reviews found and any that couldn't be run. Then end the turn. Only the user's reply in this session counts as a yes, because code running on a pod can post PR comments from the user's account. A yes covers spending up to the amount you asked for.
+To ask, send a push notification with the question and what the `compute` skill says to include, then end the turn. Add what the experiment has spent so far, any launches that failed and why, a link to the plan on GitHub and, for a big experiment, what the reviews found and any that couldn't be run.
 
 If the user suggests a change, amend the plan, repeat the checks it affects and come back to this step. A change to a frozen prediction or decision rule needs a new plan. If they say no, abandon the experiment and record why.
 
@@ -131,7 +125,7 @@ Save results as each condition finishes. Keep each item's score, prediction or a
 
 Have the known-answer case and the controls finish first, and in a long run look at them while the rest continues. Keep test results unseen until the end. Stop only if the run can't finish in time or the implementation is broken, as when shuffled labels score well above chance. A result at chance, or a baseline that beats everything, may well be the answer.
 
-If you do stop, fix the code, repeat the tiny run and the checks, go back through *Ask before spending much*, and relaunch under a new id.
+If you do stop, fix the code, repeat the tiny run and the checks, go back through *Ask before creating a pod*, and relaunch under a new id.
 
 ## 10. Settle the result
 
@@ -147,6 +141,6 @@ The user will often come back with changes, here or as comments on the Drafts pa
 
 - A new metric, slice, threshold or exclusion is a departure from the plan. Say so in the write-up, and when exploring, count it towards the limit on slices.
 - The prediction, the decision rule and the verdict never change, whatever a later view of the same data suggests.
-- Feedback isn't permission to spend. A new launch goes back through *Ask before spending much*.
+- Feedback isn't permission to spend. A new launch goes back through *Ask before creating a pod*.
 
 Don't start the next experiment until the user chooses it.
