@@ -33,9 +33,9 @@ Some tools are blocked on purpose, including those for templates, changing or de
 
 ## Where to run the work
 
-CPU work goes in the cloud session by default (about 4 cores, 15 GB of memory and 60 GB of disk). A CPU pod is worth it when the work needs more memory or disk than that, spreads well over many more cores, or will run unattended for hours. Choose a size that's bigger than the session in the way that matters: the smallest pods have less of everything. `list-cpu-types` gives sizes and prices. If a GPU would do the work faster, compare the cost of the whole run.
+CPU work goes in the cloud session by default. A CPU pod is worth it only when the work needs more memory, disk or cores than the session has (check with `free -h`, `df -h` and `nproc`), or will run unattended for hours. Choose one that's bigger than the session in the way that matters, because the smallest pods have less of everything.
 
-The user wants compute to be cost-efficient, judged by the cost of the whole run and not the hourly price. They don't want an awkward implementation to save a little money, so pay somewhat more when it avoids splitting a model across cards, fighting library support or rewriting working code. Check live prices and stock before deciding. Newer cards can be good value but may have patchy library support: the RTX PRO 6000 has caused trouble with vLLM and SGLang, so try the exact model briefly before committing to a long run. Avoid MIG slices, which can't report their own memory.
+The user wants compute to be cost-efficient, judged by the cost of the whole run and not the hourly price. They don't want an awkward implementation to save a little money, so pay somewhat more when it avoids splitting a model across cards, fighting library support or rewriting working code. Check live prices and stock before deciding. Newer cards may have patchy library support: the RTX PRO 6000 has caused trouble with vLLM and SGLang, so try the exact model briefly before a long run. Avoid MIG slices, which can't report their own memory.
 
 Stock changes quickly. "No instances available" means there's no capacity, not that the request was wrong. Needing several tries across GPU types and data centres is normal.
 
