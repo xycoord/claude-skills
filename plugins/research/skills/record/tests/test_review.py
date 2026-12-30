@@ -111,7 +111,33 @@ class Review(unittest.TestCase):
 
     def test_accepted_commit_must_exist(self):
         self.edit(self.readme(SWEEP), self.accepted, "abcdef1")
-        self.assertTrue(any("doesn't exist" in e for e in self.build()[1]))
+        self.assertTrue(any("isn't in this branch's history" in e for e in self.build()[1]))
+
+    def test_commit_left_behind_by_a_rebase_is_refused(self):
+        self.commit()
+        self.edit(self.readme(SWEEP), "\n## Method\n", "\n## Method\n\nCorrected.\n")
+        self.commit()
+        orphan = self.git("rev-parse", "--short", "HEAD")
+        self.edit(self.readme(SWEEP), f'"{self.accepted}"', f'"{orphan}"')
+        self.git("add", "-A")
+        self.assertEqual(self.build()[1], [])
+        self.git("commit", "-q", "--amend", "-m", "rebased")
+        self.assertTrue(any("isn't in this branch's history" in e for e in self.build()[1]))
+
+    def test_accepted_result_can_be_retracted(self):
+        exp = "E-2026-11-16-transfer"
+        self.edit(self.readme(exp), "status: done", "status: retracted")
+        self.edit(self.root / "threads" / "transfer.md", "status: current", "status: retracted\n    retracted: The labels were wrong.")
+        states, errors, _ = self.build()
+        self.assertEqual(errors, [])
+        self.assertEqual(states[exp], "text")
+
+    def test_history_can_name_an_abandoned_experiment(self):
+        self.edit(self.readme("E-2026-11-17-qwen-agg"), "status: running", "status: abandoned")
+        thread = self.root / "threads" / "readout.md"
+        self.edit(thread, "state: running", "state: open")
+        self.edit(thread, "\nhistory:\n", '\nhistory:\n  - { experiment: E-2026-11-17-qwen-agg, date: 2026-11-18, line: "Dropped. It cost too much." }\n')
+        self.assertEqual(self.build()[1], [])
 
     def test_unfinished_experiment_cant_be_reviewed(self):
         self.edit(self.readme("E-2026-11-17-qwen-agg"), "\n---\n", f'\nreviewed: {{ date: 2026-11-19, commit: "{self.accepted}" }}\n---\n')

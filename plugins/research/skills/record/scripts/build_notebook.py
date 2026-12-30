@@ -25,8 +25,9 @@ empty on a preview, so a preview can't pass for the published notebook.
 
 A finished experiment is unreviewed until its reviewed field names the commit
 the user accepted. The build compares the experiment with that commit, marks
-what hasn't been reviewed or has changed since, and stops if a finding or a
-History line rests on such a result.
+what hasn't been reviewed or has changed since, and stops if a current
+finding rests on such a result or a History line on one never accepted. A
+redrawn figure is only marked.
 
 The kit (base.css, base.js, charts.js, interp.js) is found in this order:
   1. the folder named by the FD_KIT environment variable;
@@ -354,6 +355,8 @@ def changed_since(root: Path, d: Path, commit, now_text):
     """What of an experiment differs from the accepted commit: "", "figures" or "text". Raises ValueError if it can't be read."""
     rel = d.relative_to(root).as_posix()
     try:
+        # A commit left behind by a rebase exists only in the clone that made it.
+        git(root, "merge-base", "--is-ancestor", commit, "HEAD")
         old = git(root, "show", f"{commit}:{rel}/README.md")
         tree = git(root, "ls-tree", "-r", commit, "--", f"{rel}/figs")
     except subprocess.CalledProcessError:
@@ -389,7 +392,7 @@ def review_state(root: Path, d: Path, e, text, p: Problems, c: Check, can_compar
     try:
         return changed_since(root, d, str(r["commit"]), text) or "reviewed"
     except ValueError:
-        p.error(readme, f"reviewed commit {r['commit']} doesn't exist or doesn't hold this experiment, so what was accepted can't be checked")
+        p.error(readme, f"reviewed commit {r['commit']} isn't in this branch's history or doesn't hold this experiment, so what was accepted can't be checked")
         return "unreviewed"
 
 
@@ -744,7 +747,8 @@ def load(root: Path, p: Problems):
             c.date(h, "date", what, required=True)
             if h.get("experiment") not in ids:
                 p.error(f, f"{what}names experiment {h.get('experiment')!r}, which doesn't exist")
-            elif needs_review(h["experiment"]):
+            elif ids[h["experiment"]]["review"] == "unreviewed":
+                # Once accepted, the line stays true of its date, even if the result is later corrected or retracted.
                 p.error(f, f"{what}records a change of belief from {h['experiment']}, which {needs_review(h['experiment'])}")
             if not h.get("line"):
                 p.error(f, f"{what}has no line")

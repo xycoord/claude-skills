@@ -37,7 +37,7 @@ When the user accepts a result:
 3. Move what *If accepted* says into the thread as it's written, and delete the section.
 4. Push to `main` and publish.
 
-If an accepted result turns out to be wrong, add a dated `since` line to it straight away and tell the user. Changing the finding, or the write-up itself, waits for them to accept the correction.
+If an accepted result turns out to be wrong, add a dated `since` line to it straight away and tell the user. Changing the finding, or the write-up itself, waits for them to accept the correction. Then commit the corrected write-up, name that commit in `reviewed` in a second commit along with the changes to the thread, and push both together. If `main` has moved, merge it and don't rebase, because a rebase changes the commit you named.
 
 ## What makes a good write-up
 
