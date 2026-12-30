@@ -14,7 +14,11 @@ Set the limits to what the work needs, and don't trim them to make the request l
 
 ## Keep the launch log
 
-Write a line in the PR description before creating each pod, development pods included, with its job id, hourly price, time limit and worst case. When the pod is gone, add how it ended and what it cost. Work out the cost from the price and the pod's lifetime (from `get-pod`), because billing runs an hour or more behind.
+Add a line to the write-up's *Launch log* and push it before creating each pod, development pods included, with its job id, hourly price, time limit and worst case. When the pod is gone, add how it ended and what it cost. Work out the cost from the price and the pod's lifetime (from `get-pod`), because billing runs an hour or more behind.
+
+## Open a PR for the reports
+
+A job reports by commenting on a pull request, and that's what wakes this session. Before the first job, open a draft PR from the experiment's branch, saying that it only receives job reports, so nobody needs to review or merge it. Subscribe this session to it. Close it once the last report is in and the branch has been merged into `main`, if GitHub hasn't already.
 
 ## Launch and check
 

@@ -17,6 +17,7 @@ pr: 14
 results: [runs/claude-agg-rep-1]
 cost_usd: 2.90
 rerun: uv run probes/readout_sweep.py -c configs/E-2026-11-14-agg-replicate.yaml
+reviewed: { date: 2026-11-14, commit: d4e5f60 }
 ---
 
 ## Why we ran it

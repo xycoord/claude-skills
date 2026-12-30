@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Run one research job on a Runpod pod, keep its outputs on Hugging Face,
-# report on the experiment's PR, and delete the pod. Every way out ends in a
+# report on a PR, and delete the pod. Every way out ends in a
 # delete: success, failure, deadline, stall, bad settings, a crash in this
 # script, or a container restart (reported, never rerun: a job only runs once
 # its start is recorded on HF).

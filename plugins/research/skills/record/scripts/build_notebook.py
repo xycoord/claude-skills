@@ -7,7 +7,6 @@
 
     uv run <record skill>/scripts/build_notebook.py <repo-dir> -o notebook.html            a preview of any checkout
     uv run <record skill>/scripts/build_notebook.py <repo-dir> -o notebook.html --publish  the page to publish
-    uv run <record skill>/scripts/build_notebook.py <repo-dir> -o drafts.html --drafts prs.json   the Drafts page
 
 Reads threads/, experiments/, glossary.yaml and notebook.yaml (the format is in
 references/format.md beside this script's folder) and writes one self-contained
@@ -19,17 +18,16 @@ With --publish, it refuses to build unless the repo is a clean checkout of
 origin/main, so the published page always matches main. Without it, a banner
 says the page is a preview of the branch it was built from.
 
-With --drafts, it builds the Drafts page instead: one notebook for each open
-pull request that changes the notebook's files, built from the latest commit of
-its branch on GitHub (not the local checkout), with what the pull request
-changes listed first. prs.json lists the open pull requests as
-[{"number": 13, "title": "...", "branch": "claude/..."}]; the output of
-`gh pr list --state open --json number,title,headRefName` works as it is.
-
 The page's second line names the commit it was built from, in a meta tag called
 notebook-commit, so a session can tell whether the published page is behind main
-by reading only its first ten lines (the publisher adds a couple above it). It's empty on a preview and on the Drafts page,
-so neither can pass for the published notebook.
+by reading only its first ten lines (the publisher adds a couple above it). It's
+empty on a preview, so a preview can't pass for the published notebook.
+
+A finished experiment is unreviewed until its reviewed field names the commit
+the user accepted. The build compares the experiment with that commit, marks
+what hasn't been reviewed or has changed since, and stops if a current
+finding rests on such a result or a History line on one never accepted. A
+redrawn figure is only marked.
 
 The kit (base.css, base.js, charts.js, interp.js) is found in this order:
   1. the folder named by the FD_KIT environment variable;
@@ -88,6 +86,8 @@ SECTIONS = {
     "test": ["Why we ran it", "What was compared", "Result", "Method", "Checks", "Examples", "Caveats"],
     "explore": ["Why we looked", "The data", "Patterns", "Looked at and found nothing", "Method"],
 }
+# Sections either mode can have, after its own: what accepting the result would change in the thread, and every run made.
+IF_ACCEPTED, LAUNCH_LOG = "If accepted", "Launch log"
 THREAD_ID = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 EXP_ID = re.compile(r"^E-(\d{4}-\d{2}-\d{2})-[a-z0-9]+(?:-[a-z0-9]+)*$")
 F_ID = re.compile(r"^F-[a-z0-9]+(?:-[a-z0-9]+)*$")
@@ -137,9 +137,11 @@ PROSE_KEYS = sorted(set(EXP_PROSE + FINDING_PROSE + NEXT_PROSE + ["line", "text"
 CUT_COMMENT = re.compile(r"^\s*(?:-\s+)?(?:\{\s*)?(?:" + "|".join(PROSE_KEYS) + r"):[ \t]+(?!['\"|>])[^\n#]*[^\s#][ \t]+#")
 
 
+FRONT = re.compile(r"^---[ \t]*\n(.*?)\n---[ \t]*(?:\n(.*))?$", re.S)
+
+
 def read_front(path: Path, p: Problems):
-    text = path.read_text(encoding="utf-8")
-    m = re.match(r"^---[ \t]*\n(.*?)\n---[ \t]*(?:\n(.*))?$", text, re.S)
+    m = FRONT.match(path.read_text(encoding="utf-8"))
     if not m:
         p.error(path, "should start with YAML front matter between two --- lines")
         return None, ""
@@ -338,6 +340,63 @@ def skipped(path: Path):
     return path.name.startswith((".", "_")) or path.name.lower() == "readme.md"
 
 
+# ---------- review: which results the user has accepted, and whether they've changed since ----------
+
+FINISHED = ("done", "retracted")
+
+
+def reviewed_text(fm, body):
+    """What accepting an experiment covers: its write-up, less the parts that are meant to change afterwards."""
+    return ({k: v for k, v in fm.items() if k not in ("since", "reviewed")},
+            [(label, text.strip()) for label, text in split_sections(body)[1] if label != IF_ACCEPTED])
+
+
+def changed_since(root: Path, d: Path, commit, now_text):
+    """What of an experiment differs from the accepted commit: "", "figures" or "text". Raises ValueError if it can't be read."""
+    rel = d.relative_to(root).as_posix()
+    try:
+        # A commit left behind by a rebase exists only in the clone that made it.
+        git(root, "merge-base", "--is-ancestor", commit, "HEAD")
+        old = git(root, "show", f"{commit}:{rel}/README.md")
+        tree = git(root, "ls-tree", "-r", commit, "--", f"{rel}/figs")
+    except subprocess.CalledProcessError:
+        raise ValueError
+    m = FRONT.match(old)
+    try:
+        fm = plain(yaml.safe_load(m.group(1))) if m else None
+    except yaml.YAMLError:
+        fm = None
+    if not isinstance(fm, dict) or reviewed_text(fm, m.group(2) or "") != now_text:
+        return "text"
+    was = {line.split("\t", 1)[1]: line.split()[2] for line in tree.splitlines()}
+    files = sorted(f.relative_to(root).as_posix() for f in (d / "figs").rglob("*") if f.is_file()) if (d / "figs").is_dir() else []
+    is_now = dict(zip(files, git(root, "hash-object", "--", *files).split())) if files else {}
+    return "figures" if was != is_now else ""
+
+
+def review_state(root: Path, d: Path, e, text, p: Problems, c: Check, can_compare):
+    """An experiment's review: None (nothing to review yet), "unreviewed", "reviewed", or, if it has changed since, "figures" or "text".
+    load() adds "correction", for an accepted result with a proposed change."""
+    readme, r = e["_path"], e.get("reviewed")
+    if r is None:
+        return "unreviewed" if e.get("status") in FINISHED else None
+    if e.get("status") not in FINISHED:
+        p.error(readme, f"has reviewed, but it's {e.get('status')}, so there's no result to accept yet")
+        return None
+    if not isinstance(r, dict) or not COMMIT.match(str(r.get("commit"))):
+        p.error(readme, "reviewed should give the date the user accepted the result and the commit they accepted: { date: 2026-11-14, commit: \"a1b2c3d\" }")
+        e["reviewed"] = None
+        return "unreviewed"
+    c.date(r, "date", "reviewed ", required=True)
+    if not can_compare:
+        return "reviewed"
+    try:
+        return changed_since(root, d, str(r["commit"]), text) or "reviewed"
+    except ValueError:
+        p.error(readme, f"reviewed commit {r['commit']} isn't in this branch's history or doesn't hold this experiment, so what was accepted can't be checked")
+        return "unreviewed"
+
+
 # ---------- figures ----------
 
 def check_custom(fig, fpath, c: Check):
@@ -453,6 +512,14 @@ def load(root: Path, p: Problems):
     figs, threads, exps = {}, [], []
     bad = set()  # figure files that exist but couldn't be used; their own error already says why
 
+    can_compare = is_top(root)
+    if can_compare and git(root, "rev-parse", "--is-shallow-repository") == "true":
+        # The commits that were accepted may be older than a shallow clone reaches.
+        try:
+            git(root, "fetch", "--quiet", "--unshallow", "origin")
+        except subprocess.CalledProcessError as err:
+            p.warn(root / "experiments", f"couldn't fetch the full history to compare reviewed results with: {err.stderr.strip()}")
+
     # Experiments and their figures.
     edir = root / "experiments"
     for d in sorted(edir.iterdir()) if edir.is_dir() else []:
@@ -561,7 +628,12 @@ def load(root: Path, p: Problems):
                 if f"{e['id']}/{name}" not in figs and f"{e['id']}/{name}" not in bad:
                     p.error(readme, f"::fig {name} has no file figs/{name}.json")
             found[label] = out
-        order = SECTIONS.get(e.get("mode"), [])
+        e["review"] = review_state(root, d, e, reviewed_text(fm, body), p, c, can_compare)
+        if e["review"] == "unreviewed" and IF_ACCEPTED not in found:
+            p.warn(readme, f"is unreviewed but has no ## {IF_ACCEPTED} section saying what accepting it would change")
+        if e["review"] == "reviewed" and IF_ACCEPTED in found:
+            e["review"] = "correction"  # accepted as it stands, with a change to it waiting for the user
+        order = SECTIONS.get(e.get("mode"), []) + [IF_ACCEPTED, LAUNCH_LOG]
         extra = [k for k in found if k not in order]
         for k in extra:
             p.warn(readme, f"## {k} isn't one of the {e.get('mode')} sections ({', '.join(order)}); it's shown after them")
@@ -570,6 +642,11 @@ def load(root: Path, p: Problems):
         exps.append(e)
 
     ids = {e["id"]: e for e in exps}
+
+    def needs_review(eid):
+        """Why nothing in a thread may rest on this experiment yet, or None if it may."""
+        state = ids[eid]["review"] if eid in ids else "reviewed"
+        return {"reviewed": None, "correction": None, "figures": None, "text": "has changed since the user accepted it"}.get(state, "hasn't been accepted by the user")
 
     # Threads.
     tdir = root / "threads"
@@ -628,6 +705,8 @@ def load(root: Path, p: Problems):
                 c.text(x, ["experiment", "role"], f"{what}evidence item {j} ")
                 if x.get("experiment") not in ids:
                     p.error(f, f"{what}cites experiment {x.get('experiment')!r}, which doesn't exist")
+                elif fd.get("status") == "current" and needs_review(x["experiment"]):
+                    p.error(f, f"{what}rests on {x['experiment']}, which {needs_review(x['experiment'])}. Until it is, keep the change in that experiment's ## {IF_ACCEPTED} section")
                 fd["evidence"].append(x)
             if fd.get("figure") and fd["figure"] not in figs and fd["figure"] not in bad:
                 p.error(f, f"{what}figure {fd['figure']!r} doesn't exist (expected experiments/<id>/figs/<name>.json)")
@@ -669,6 +748,9 @@ def load(root: Path, p: Problems):
             c.date(h, "date", what, required=True)
             if h.get("experiment") not in ids:
                 p.error(f, f"{what}names experiment {h.get('experiment')!r}, which doesn't exist")
+            elif ids[h["experiment"]]["review"] == "unreviewed":
+                # Once accepted, the line stays true of its date, even if the result is later corrected or retracted.
+                p.error(f, f"{what}records a change of belief from {h['experiment']}, which {needs_review(h['experiment'])}")
             if not h.get("line"):
                 p.error(f, f"{what}has no line")
             h["line"] = change_line(md.inline(h.get("line"), f))
@@ -818,13 +900,16 @@ def git(root: Path, *args):
     return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, check=True).stdout.strip()
 
 
+def is_top(root: Path):
+    try:
+        return Path(git(root, "rev-parse", "--show-toplevel")).resolve() == root
+    except (OSError, subprocess.CalledProcessError):
+        return False
+
+
 def source(root: Path, publish: bool):
     """What the footer says the page was built from. With publish, refuses anything but a clean origin/main."""
-    try:
-        top = Path(git(root, "rev-parse", "--show-toplevel")).resolve()
-    except Exception:
-        top = None
-    if top != root:
+    if not is_top(root):
         if publish:
             sys.exit(f"error: {root} isn't the top of a git checkout, so it can't be published. Publish from a clean checkout of main.")
         return {"publish": False, "commit": None, "branch": None, "dirty": False}
@@ -857,8 +942,8 @@ def now():
     return dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M")
 
 
-def collect(root: Path, src, views=""):
-    """The notebook's data from one checkout, and the script tags of its custom views, keyed views + figure key."""
+def collect(root: Path, src):
+    """The notebook's data from one checkout, and the script tags of its custom views, by figure key."""
     p = Problems(root)
     nb, threads, exps, figs, glossary, _gl = load(root, p)
     if p.errors:
@@ -869,7 +954,7 @@ def collect(root: Path, src, views=""):
     clean = lambda x: {k: v for k, v in x.items() if not k.startswith("_")}
     # Each custom view's code gets its own script tag, so a mistake in one figure can't stop the rest of the page.
     custom = "".join(
-        f"<script>\n(window.NB_VIEWS = window.NB_VIEWS || {{}})[{json.dumps(views + k)}] = function (el, data) {{\n{f.pop('script')}\n}};\n</script>\n"
+        f"<script>\n(window.NB_VIEWS = window.NB_VIEWS || {{}})[{json.dumps(k)}] = function (el, data) {{\n{f.pop('script')}\n}};\n</script>\n"
         for k, f in sorted(figs.items()) if f.get("view") == "custom")
     data = {
         "title": nb.get("title") or "Research notebook",
@@ -901,108 +986,6 @@ def build(root: Path, kit, src):
     data, custom, p = collect(root, src)
     if data is None:
         return None, p, None
-    return page_html(kit, data, custom), p, data
-
-
-# ---------- the Drafts page: every open pull request, as the notebook would be once it merges ----------
-
-NB_PATHS = ["threads", "experiments", "glossary.yaml", "notebook.yaml"]
-
-
-def read_prs(path):
-    """The open pull requests, from a JSON list of {number, title, branch}. gh's headRefName and the GitHub API's
-    head.ref are accepted for branch, so `gh pr list --state open --json number,title,headRefName` works as it is."""
-    try:
-        prs = json.loads(Path(path).read_text(encoding="utf-8"))
-    except (OSError, ValueError) as err:
-        sys.exit(f"error: couldn't read the pull requests from {path}: {err}")
-    if not isinstance(prs, list):
-        sys.exit(f"error: {path} should hold a JSON list of pull requests")
-    out = []
-    for x in prs:
-        head = x.get("head") if isinstance(x, dict) else None
-        branch = isinstance(x, dict) and (x.get("branch") or x.get("headRefName") or (head.get("ref") if isinstance(head, dict) else None))
-        if not branch or not isinstance(x.get("number"), int):
-            sys.exit(f"error: each pull request in {path} needs a number and a branch: {json.dumps(x)[:200]}")
-        out.append({"pr": x["number"], "title": str(x.get("title") or ""), "branch": str(branch)})
-    return out
-
-
-def build_drafts(root: Path, kit, prs):
-    """One page holding each open pull request's notebook, built from its branch's latest pushed commit."""
-    try:
-        if Path(git(root, "rev-parse", "--show-toplevel")).resolve() != root:
-            raise ValueError
-    except Exception:
-        sys.exit(f"error: {root} isn't the top of a git checkout of the research repo")
-    p = Problems(root)
-    nb = read_yaml(root / "notebook.yaml", p)
-    if p.errors:
-        return None, p, None
-    try:
-        # A shallow clone may not reach where a branch left main, so fetch the whole history once.
-        deep = ["--unshallow"] if git(root, "rev-parse", "--is-shallow-repository") == "true" else []
-        git(root, "fetch", "--quiet", *deep, "origin", "+refs/heads/main:refs/remotes/origin/main")
-    except subprocess.CalledProcessError as err:
-        sys.exit(f"error: couldn't fetch origin/main to compare branches with: {err.stderr.strip()}")
-    drafts, custom, other = [], "", 0
-    tmp = Path(tempfile.mkdtemp(prefix="nb-drafts-"))
-    try:
-        for x in sorted(prs, key=lambda x: -x["pr"]):
-            n, branch, ref = x["pr"], x["branch"], f"refs/remotes/origin/{x['branch']}"
-            d = {**x, "commit": None, "changed": {"experiments": [], "threads": [], "glossary": False, "settings": False}, "errors": []}
-            try:
-                git(root, "fetch", "--quiet", "origin", f"+refs/heads/{branch}:{ref}")
-            except subprocess.CalledProcessError:
-                d["errors"] = [f"Its branch {branch} isn't on GitHub, so it couldn't be built."]
-                drafts.append(d)
-                continue
-            # The pull request's own changes: what its branch changed since it left main.
-            try:
-                changed = git(root, "diff", "--name-only", f"origin/main...{ref}", "--", *NB_PATHS).splitlines()
-            except subprocess.CalledProcessError as err:
-                d["errors"] = [f"Its branch couldn't be compared with main: {err.stderr.strip()}"]
-                drafts.append(d)
-                continue
-            if not changed:
-                other += 1
-                continue
-            # Named as the loader reads them: it skips names starting with . or _, and threads/README.md.
-            read = lambda name: not name.startswith((".", "_"))
-            d["changed"] = {
-                "experiments": sorted({c.split("/")[1] for c in changed if c.startswith("experiments/") and c.count("/") >= 2 and read(c.split("/")[1])}),
-                "threads": sorted({c[len("threads/"):-3] for c in changed if c.startswith("threads/") and c.endswith(".md") and c.count("/") == 1
-                                   and read(c[len("threads/"):]) and c != "threads/README.md"}),
-                "glossary": "glossary.yaml" in changed,
-                "settings": "notebook.yaml" in changed,
-            }
-            wt = tmp / f"pr-{n}"
-            git(root, "worktree", "add", "--quiet", "--detach", str(wt), ref)
-            try:
-                d["commit"] = git(wt, "rev-parse", "--short", "HEAD")
-                data, cust, q = collect(wt.resolve(), {"publish": False, "commit": d["commit"], "branch": branch, "dirty": False}, views=f"{n}:")
-            finally:
-                git(root, "worktree", "remove", "--force", str(wt))
-            if data is None:
-                d["errors"] = q.errors[:20] + ([f"…and {len(q.errors) - 20} more."] if len(q.errors) > 20 else [])
-            else:
-                d["nb"] = {k: data[k] for k in ("threads", "experiments", "figs", "glossary")}
-                custom += cust
-            drafts.append(d)
-    finally:
-        shutil.rmtree(tmp, ignore_errors=True)
-        subprocess.run(["git", "-C", str(root), "worktree", "prune"], capture_output=True)
-    title = nb.get("title") or "Research notebook"
-    data = {
-        "title": f"{title}: drafts", "notebook": title,
-        "repo": nb.get("repo") or "xycoord/ai-research",
-        "results": nb.get("results") or "xycoord/research-results",
-        "artifact": nb.get("artifact"),
-        "last_visit": None, "built": now(),
-        "source": {"drafts": True},
-        "drafts": drafts, "other": other,
-        "threads": [], "experiments": [], "figs": {}, "glossary": [],
-    }
     return page_html(kit, data, custom), p, data
 
 
@@ -1089,10 +1072,7 @@ const day = iso => { if (!iso) return ""; const [, m, d] = String(iso).split("-"
 const stamp = iso => `${day(iso.slice(0, 10))} ${iso.slice(0, 4)}, ${iso.slice(11, 16)} UTC`;
 const esc = s => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const cap = s => s ? s[0].toUpperCase() + s.slice(1) : "";
-// The Drafts page holds one notebook per open pull request; the notebook and a preview hold one. The views draw
-// from whichever notebook is in use (NB and the indexes below), and CUR is the draft it came from, if any.
-const DRAFTS = DATA.source && DATA.source.drafts ? DATA.drafts : null;
-let NB, EXP, THR, FND, QS, GROUPS, HAY, QHAY, builtDay, CUR = null;
+let NB, EXP, THR, FND, QS, GROUPS, HAY, QHAY, builtDay;
 function use(nb) {
   NB = nb;
   EXP = Object.fromEntries(NB.experiments.map(e => [e.id, e]));
@@ -1104,17 +1084,10 @@ function use(nb) {
   HAY = Object.fromEntries(NB.experiments.map(e => [e.id, norm(e.search)]));
   QHAY = Object.fromEntries(Object.values(QS).map(q => [q.id, norm(q._text || "")]));
 }
-function pick(d) {
-  if (d === CUR && NB) return;
-  CUR = d;
-  if (d) d._nb ||= { ...DATA, ...(d.nb || { threads: [], experiments: [], figs: {}, glossary: [] }), source: { publish: false, commit: d.commit, branch: d.branch } };
-  use(d ? d._nb : { ...DATA });
-}
 const shortOf = e => e.short || e.id;
 const isNew = iso => NB.last_visit && iso && String(iso) > String(NB.last_visit);
-// Links out, escaped for an attribute; a results path is encoded one segment at a time. A draft's files link to its branch.
+// Links out, escaped for an attribute; a results path is encoded one segment at a time.
 const GH = path => esc(`https://github.com/${NB.repo}/${path}`);
-const REF = () => CUR ? CUR.branch : "main";
 const HF = path => esc(`https://huggingface.co/datasets/${NB.results}/tree/main/${String(path).replace(/^\/+/, "").split("/").map(encodeURIComponent).join("/")}`);
 const ran = e => e.started || e.date;
 
@@ -1143,6 +1116,12 @@ const nextState = (q, name) => {
 const expLink = (id, text) => EXP[id] ? `<a href="#${esc(id)}">${text || esc(shortOf(EXP[id]))}</a>` : `<span class="id">${esc(id)}</span>`;
 const threadActivity = t => [...t.findings.map(f => f.date), ...t.history.map(h => h.date), ...NB.experiments.filter(e => e.thread === t.id).map(e => e.date)].map(String).sort().pop() || "";
 const threadsByActivity = () => [...NB.threads].sort((a, b) => threadActivity(b).localeCompare(threadActivity(a)));
+// Results the user hasn't accepted say so wherever they appear.
+const REVIEW = { unreviewed: "Not reviewed", correction: "Correction to review", figures: "Figures changed since review", text: "Changed since review" };
+const mark = e => e && REVIEW[e.review] ? `<b class="warn">${REVIEW[e.review]}</b>` : "";
+const marked = e => mark(e) ? ` ${mark(e)}.` : "";
+const toReview = es => es.filter(mark).sort((a, b) => String(ran(b)).localeCompare(String(ran(a))));
+const reviewList = es => `<ul class="rows log">${es.map(e => `<li><span class="d">${day(ran(e))}</span><a class="item" href="#${esc(e.id)}"><span class="t">${e.question}</span><p class="a">${mark(e)}. ${e.answer || ""}</p></a></li>`).join("")}</ul>`;
 const runningExps = () => NB.experiments.filter(e => e.status === "running");
 
 // ---------- figures: the arguments of one call into the design kit ----------
@@ -1174,7 +1153,7 @@ function drawFigs(root) {
     try {
       if (F.view === "table") { el.innerHTML = tableHtml(F); return; }
       if (F.view === "custom") {
-        const draw = (window.NB_VIEWS || {})[(CUR ? CUR.pr + ":" : "") + el.dataset.fig];
+        const draw = (window.NB_VIEWS || {})[el.dataset.fig];
         if (!draw) throw new Error("its script didn't load, so check figs/" + el.dataset.fig.split("/")[1] + ".js");
         draw(el, F.data); return;
       }
@@ -1217,6 +1196,8 @@ function viewHome() {
     const nl = nextLine(t); if (nl) h += row(nl[0], `<p>${nl[1]}</p>`);
     return `<section class="nb-thread">${h}</section>`;
   });
+  const wait = toReview(NB.experiments);
+  if (wait.length) blocks.unshift(`<section class="nb-thread" id="to-review">${row("", `<h2>To review</h2>`)}${row("", reviewList(wait))}</section>`);
   return `<div class="nb-home">${blocks.join("")}</div>`;
 }
 // One line for the home page: what's running, else the first open step with its cost, else what's parked.
@@ -1238,12 +1219,14 @@ function viewThread(t) {
   cur.forEach(f => {
     h += sec(two(strengthWord(f), fstatus(f)), `<p class="lead">${f.claim}</p>`, { id: f.id });
     if (f.figure) h += NB.figs[f.figure] && NB.figs[f.figure].bleed ? figHtml(f.figure) : sec("Result", figHtml(f.figure), { wide: true });
-    const ev = f.evidence.map(x => { const e = EXP[x.experiment]; return e ? `<li><span class="d">${day(e.date)}</span><span>${expLink(e.id, cap(esc(shortOf(e))))}${x.role ? `<span class="muted">, ${esc(x.role)}</span>` : ""}</span></li>` : ""; }).join("");
+    const ev = f.evidence.map(x => { const e = EXP[x.experiment]; return e ? `<li><span class="d">${day(e.date)}</span><span>${expLink(e.id, cap(esc(shortOf(e))))}${x.role ? `<span class="muted">, ${esc(x.role)}</span>` : ""}${mark(e) ? `. ${mark(e)}` : ""}</span></li>` : ""; }).join("");
     h += sec("Method", `${f.method ? `<p>${f.method}</p>` : ""}<ul class="log nb-ev">${ev}</ul>`);
     if (f.confidence) h += sec("Confidence", `<p>${f.confidence}</p>`);
     if (f.caveats) h += sec("Caveats", `<p>${f.caveats}</p>`);
     if (f.implication) h += sec("Implication", `<p>${f.implication}</p>`);
   });
+  const wait = toReview(NB.experiments.filter(e => e.thread === t.id));
+  if (wait.length) h += sec("To review", reviewList(wait));
   h += sec("Next", nextList(t));
   h += sec("History", historyList(t));
   old.forEach(f => {
@@ -1254,7 +1237,7 @@ function viewThread(t) {
   });
   const vals = cur.filter(f => f.figure).map(f => valuesTable(f.figure)).join("");
   h += weeds([
-    block("Record", kv([["Source", `<a class="id" href="${GH(`blob/${REF()}/${t.file}`)}">${esc(t.file)}</a>`],
+    block("Record", kv([["Source", `<a class="id" href="${GH(`blob/main/${t.file}`)}">${esc(t.file)}</a>`],
       ...t.findings.map(f => [f.status === "current" ? "Finding" : cap(f.status), `<span class="id">${esc(f.id)}</span>`]),
       ...t.next.map(q => ["Next", `<span class="id">${esc(q.id)}</span>`])])),
     vals && block("Values", vals),
@@ -1266,18 +1249,19 @@ function nextList(t) {
   if (!t.next.length) return `<p class="muted">Nothing queued as of ${builtDay}.</p>`;
   return `<ul class="rows">${t.next.map(q => {
     let a = nextState(q, e => expLink(e.id));
-    if (q.lead) a += ` <span class="muted">A lead from ${q.from ? expLink(q.from) : "looking at data"}, not yet tested.</span>`;
+    if (q.lead) a += ` <span class="muted">A lead from ${q.from ? expLink(q.from) : "looking at data"}, not yet tested.</span>${marked(EXP[q.from])}`;
     return `<li id="${esc(q.id)}"${q.state === "parked" ? ` class="dim"` : ""}><span class="t">${q.question}</span><p class="a">${a}</p></li>`;
   }).join("")}</ul>`;
 }
-// History: one row per finished run, newest first, with the change of belief it caused, if any.
+// History: one row per finished run, newest first, with the change of belief it caused, if any. A run that has never
+// been accepted is under To review instead.
 function historyList(t) {
-  const runs = NB.experiments.filter(e => e.thread === t.id && e.status !== "running" && e.status !== "planned");
+  const runs = NB.experiments.filter(e => e.thread === t.id && e.status !== "running" && e.status !== "planned" && e.review !== "unreviewed");
   const changes = {}; t.history.forEach(h => (changes[h.experiment] ||= []).push(h));
   Object.keys(changes).forEach(id => { if (EXP[id] && !runs.includes(EXP[id])) runs.push(EXP[id]); });
   runs.sort((a, b) => String(b.date).localeCompare(String(a.date)));
   if (!runs.length) return `<p class="muted">No finished runs yet.</p>`;
-  const row = e => `<li${e.status === "retracted" || e.status === "abandoned" ? ` class="dim"` : ""}><span class="d">${day(ran(e))}</span><a class="item" href="#${esc(e.id)}"><span class="t">${e.question}</span><p class="a">${e.answer || ""}</p>${(changes[e.id] || []).map(c => `<p class="a">${c.line}</p>`).join("")}</a></li>`;
+  const row = e => `<li${e.status === "retracted" || e.status === "abandoned" ? ` class="dim"` : ""}><span class="d">${day(ran(e))}</span><a class="item" href="#${esc(e.id)}"><span class="t">${e.question}</span><p class="a">${mark(e) ? `${mark(e)}. ` : ""}${e.answer || ""}</p>${(changes[e.id] || []).map(c => `<p class="a">${c.line}</p>`).join("")}</a></li>`;
   const shown = runs.slice(0, 6).map(row).join(""), rest = runs.slice(6).map(row).join("");
   return `<ul class="rows log">${shown}</ul>${rest ? `<details class="nb-earlier"><summary>${runs.length - 6} earlier runs</summary><ul class="rows log">${rest}</ul></details>` : ""}`;
 }
@@ -1290,6 +1274,11 @@ function viewExperiment(e) {
   if (e.since.length) h += sec("Since then", `<ul class="log">${e.since.map(s => `<li><span class="d">${day(s.date)}</span><span>${s.via ? `${expLink(s.via, cap(esc(shortOf(EXP[s.via]))))}: ` : ""}${s.line}</span></li>`).join("")}</ul>`);
   const opening = e.answer || (e.status === "planned" ? "Not run yet." : e.status === "running" ? "<b>Not yet.</b> Still running." : "");
   const ml = e.status === "retracted" ? two(explore ? "What was seen" : "Answer", `<span class="crit">Retracted</span>`) : e.status === "abandoned" ? two(explore ? "What was seen" : "Answer", "Abandoned") : explore ? "What was seen" : "Answer";
+  if (mark(e)) h += sec("Review", `<p>${mark(e)}. ${{
+    unreviewed: "Logan hasn't accepted this result yet, so no finding rests on it.",
+    correction: `Logan accepted this result on ${day((e.reviewed || {}).date)}. A correction to it is waiting for them, under If accepted.`,
+    figures: `The figures have changed since Logan accepted this result on ${day((e.reviewed || {}).date)}. The write-up hasn't.`,
+    text: `The write-up has changed since Logan accepted this result on ${day((e.reviewed || {}).date)}.` }[e.review]}</p>`);
   if (opening) h += sec(ml, `<p class="lead">${opening}</p>`);
   const S = Object.fromEntries(e.sections.map(s => [s.label, s]));
   const P = e.prediction;
@@ -1309,9 +1298,10 @@ function viewExperiment(e) {
   };
   const amended = (e.amended || []).map(a => `<p><b>Plan amended ${day(a.date)}, before the run:</b> ${a.line}</p>`).join("");
   const extras = { "Why we ran it": pred, "Method": amended };
+  h += body("If accepted");
   if (explore) ["Why we looked", "The data", "Patterns", "Looked at and found nothing", "Method"].forEach(l => h += body(l, extras[l]));
   else ["Why we ran it", "What was compared", "Result", "Method", "Checks", "Examples", "Caveats"].forEach(l => h += body(l, extras[l]));
-  e.sections.filter(s => !done.has(s.label)).forEach(s => h += body(s.label));
+  e.sections.filter(s => !done.has(s.label) && s.label !== "Launch log").forEach(s => h += body(s.label));
   // Generated: the findings this run supports, or for exploration the leads it handed to the thread's Next.
   const cites = e.findings.map(x => { const f = FND[x.id]; return f ? `<li><a class="item" href="#${esc(f.id)}"><span class="t">${f.claim}</span><p class="a">${[x.role && cap(esc(x.role)), f.status === "current" ? `${strengthWord(f)}, since ${day(f.date)}` : `${cap(f.status)} ${day(f.date)}`].filter(Boolean).join(". ")}.</p></a></li>` : ""; }).join("");
   if (cites) h += sec(e.findings.length > 1 ? "Findings" : "Finding", `<ul class="rows">${cites}</ul>`);
@@ -1319,6 +1309,7 @@ function viewExperiment(e) {
     const leads = Object.values(QS).filter(q => q.from === e.id);
     h += sec("Leads", leads.length ? `<ul class="rows">${leads.map(q => `<li><a class="item" href="#${esc(q.id)}"><span class="t">${q.question}</span><p class="a">${nextState(q, e => esc(shortOf(e)))}</p></a></li>`).join("")}</ul>` : `<p class="muted">No leads taken forward from this look.</p>`);
   }
+  h += body("Launch log");
   // Figures in the order the page shows them, then any the write-up doesn't place.
   const placed = e.sections.flatMap(s => s.parts.flatMap(p => p.bleed ? [p.bleed] : [...(p.html || "").matchAll(/data-fig="([^"]+)"/g)].map(m => m[1])));
   const figKeys = [...new Set([...placed, ...Object.keys(NB.figs).filter(k => k.startsWith(e.id + "/")).sort()])].filter(k => NB.figs[k]);
@@ -1327,7 +1318,7 @@ function viewExperiment(e) {
     block("Code", kv([["Commit", e.commit && `<a class="id" href="${GH(`commit/${e.commit}`)}">${esc(e.commit)}</a>`], ["Pull request", e.pr && `<a href="${GH(`pull/${e.pr}`)}">${esc(NB.repo)}#${esc(e.pr)}</a>`], ["Rerun", e.rerun && `<code>${esc(e.rerun)}</code>`]])),
     block("Data", kv([["Results", (e.results || []).map(r => `<a class="id" href="${HF(r)}">${esc(r)}</a>`).join("<br>") || "No results folder"], ["Figures", figKeys.length ? figKeys.map(k => `<span class="id">figs/${esc(k.split("/")[1])}.json</span>`).join("<br>") : ""]])),
     vals && block("Values", vals),
-    block("Record", kv([["ID", `<span class="id">${esc(e.id)}</span>`], ["Mode", explore ? "Looking for a hypothesis" : "Testing a hypothesis"], ["Status", esc(cap(e.status))], ["Planned", day(e.date)], ["Started", e.started ? day(e.started) : ""], ["Cost", e.cost_usd != null ? `$${Number(e.cost_usd).toFixed(2)}` : ""], ["Source", `<a class="id" href="${GH(`blob/${REF()}/experiments/${e.id}/README.md`)}">experiments/${esc(e.id)}/README.md</a>`]])),
+    block("Record", kv([["ID", `<span class="id">${esc(e.id)}</span>`], ["Mode", explore ? "Looking for a hypothesis" : "Testing a hypothesis"], ["Status", esc(cap(e.status))], ["Reviewed", e.reviewed ? `${day(e.reviewed.date)}, at <a class="id" href="${GH(`commit/${e.reviewed.commit}`)}">${esc(e.reviewed.commit)}</a>` : ""], ["Planned", day(e.date)], ["Started", e.started ? day(e.started) : ""], ["Cost", e.cost_usd != null ? `$${Number(e.cost_usd).toFixed(2)}` : ""], ["Source", `<a class="id" href="${GH(`blob/main/experiments/${e.id}/README.md`)}">experiments/${esc(e.id)}/README.md</a>`]])),
   ].join(""));
   return `<div class="nb-page">${h}</div>`;
 }
@@ -1378,66 +1369,19 @@ function results() {
   if (!NB.experiments.length && !any) return `<p class="muted" style="margin-top:12px">No experiments yet. Each one is a folder in <code>experiments/</code> of the research repo, and appears here once it's on main and the notebook is rebuilt.</p>`;
   if (!exps.length && !qs.length) return h + `<p style="margin-top:12px">Nothing matches “${esc(QUERY.trim())}”. As far as the notebook knows, it hasn't been run or queued.</p>`;
   const qrow = q => `<li class="mg${q.state === "parked" ? " dim" : ""}"><div class="ml">${q.state === "parked" ? "Parked" : "Not run yet"}</div><div class="mc"><a class="item" href="#${esc(q.id)}"><span class="t">${q.question}</span><p class="a">${q.state === "parked" ? `Parked: ${q.parked || ""}.` : step(q)}</p></a></div></li>`;
-  const erow = e => `<li class="mg${e.status === "retracted" || e.status === "abandoned" ? " dim" : ""}"><div class="ml">${two(day(e.status === "planned" ? e.date : ran(e)), e.status === "running" ? "Running" : e.status === "planned" ? "Planned" : e.status === "retracted" ? `<span class="crit">Retracted</span>` : e.status === "abandoned" ? "Abandoned" : "")}</div><div class="mc"><a class="item" href="#${esc(e.id)}"><span class="t">${e.question}</span><p class="a">${e.answer || (e.status === "running" ? `Running since ${day(ran(e))}.` : e.status === "planned" ? "Not run yet." : "")}</p></a></div></li>`;
+  const erow = e => `<li class="mg${e.status === "retracted" || e.status === "abandoned" ? " dim" : ""}"><div class="ml">${two(day(e.status === "planned" ? e.date : ran(e)), e.status === "running" ? "Running" : e.status === "planned" ? "Planned" : e.status === "retracted" ? `<span class="crit">Retracted</span>` : e.status === "abandoned" ? "Abandoned" : mark(e))}</div><div class="mc"><a class="item" href="#${esc(e.id)}"><span class="t">${e.question}</span><p class="a">${e.answer || (e.status === "running" ? `Running since ${day(ran(e))}.` : e.status === "planned" ? "Not run yet." : "")}</p></a></div></li>`;
   return h + `<ul class="rows nb-list" style="margin-top:20px">${qs.map(qrow).join("")}${exps.map(erow).join("")}</ul>`;
 }
 function viewExperiments() {
   return `<div class="nb-page"><div class="mg"><div class="ml"></div><div class="mc nb-search"><label>Have I tested this?<input type="search" id="nb-q" value="${esc(QUERY)}" placeholder="Search experiments and queued questions" autocomplete="off"></label></div></div><div id="nb-results">${results()}</div></div>`;
 }
-document.addEventListener("input", ev => { if (ev.target.id === "nb-q") { QUERY = ev.target.value; const r = document.getElementById("nb-results"); r.innerHTML = results(); keepInDraft(r); } });
+document.addEventListener("input", ev => { if (ev.target.id === "nb-q") { QUERY = ev.target.value; const r = document.getElementById("nb-results"); r.innerHTML = results(); } });
 
-// ---------- the Drafts page: a list of open pull requests, and each one's notebook ----------
 const and = xs => xs.length < 2 ? xs.join("") : xs.slice(0, -1).join(", ") + " and " + xs[xs.length - 1];
-const prLink = d => `<a href="${GH(`pull/${d.pr}`)}">PR #${esc(d.pr)}</a>`;
-// What a pull request changes, named as the notebook names it: experiments by their short name, threads by title.
-function changes(d) {
-  pick(d);
-  const stop = s => /[.?!]$/.test(s) ? s : s + ".";
-  const ex = d.changed.experiments.map(id => EXP[id] ? esc(shortOf(EXP[id])) : `removes <span class="id">${esc(id)}</span>`);
-  const th = d.changed.threads.map(id => THR[id] ? esc(THR[id].title) : `removed <span class="id">${esc(id)}</span>`);
-  const files = [d.changed.glossary && "the glossary", d.changed.settings && "the notebook's settings"].filter(Boolean);
-  return [ex.length && `Changes ${and(ex)}.`, th.length && stop(`${th.length > 1 ? "Threads" : "Thread"}: ${and(th)}`), files.length && `${ex.length ? "Also changes" : "Changes"} ${and(files)}.`].filter(Boolean).join(" ");
-}
-function viewDrafts() {
-  const when = stamp(DATA.built);
-  let h = head("", "Drafts", `Each open pull request that changes the notebook, shown as the notebook would look once it merges, from the latest commit on its branch. Nothing here is in the notebook until Logan merges it.`);
-  if (!DRAFTS.length) h += sec("", `<p>No open pull request changes the notebook, as of ${when}.</p>`);
-  else h += sec("", `<ul class="rows nb-list">${DRAFTS.map(d => `<li><a class="item" href="#pr-${esc(d.pr)}"><span class="t">${esc(d.title || "Untitled")}</span><p class="a">PR #${esc(d.pr)}. ${d.errors.length ? `<span class="crit">Can't be shown:</span> ${d.commit ? "its notebook files have errors." : "its branch isn't on GitHub."}` : changes(d)}</p></a></li>`).join("")}</ul>`);
-  if (DATA.other) h += sec("", `<p class="muted">${DATA.other} other open pull ${DATA.other > 1 ? "requests change" : "request changes"} nothing in the notebook.</p>`);
-  pick(null);
-  return `<div class="nb-page">${h}</div>`;
-}
-function viewDraft(d) {
-  let h = head(up("#drafts", "Drafts"), esc(d.title || "Untitled"), `${prLink(d)}, on branch <span class="id">${esc(d.branch)}</span>${d.commit ? ` at <a class="id" href="${GH(`commit/${d.commit}`)}">${esc(d.commit)}</a>` : ""}. Not in the notebook until it merges.`);
-  if (d.errors.length) return `<div class="nb-page">${h}${sec(`<span class="crit">Errors</span>`, `<p>${d.commit ? "The notebook's files on this branch have errors, so it can't be shown. The session working on it needs to fix them." : "It can't be shown."}</p><ul class="log">${d.errors.map(e => `<li class="nb-err">${esc(e)}</li>`).join("")}</ul>`)}</div>`;
-  const exps = d.changed.experiments.map(id => { const e = EXP[id];
-    return e ? `<li><a class="item" href="#${esc(id)}"><span class="t">${e.question}</span><p class="a">${e.answer || (e.status === "running" ? `Running since ${day(ran(e))}.` : e.status === "planned" ? `Planned ${day(e.date)}.` : "")}</p></a></li>`
-      : `<li class="dim"><span class="t">Removes <span class="id">${esc(id)}</span></span></li>`; }).join("");
-  const ths = d.changed.threads.map(id => THR[id] ? `<li><a class="item" href="#t-${esc(id)}"><span class="t">${esc(THR[id].title)}</span></a></li>` : `<li class="dim"><span class="t">Removes the thread <span class="id">${esc(id)}</span></span></li>`).join("");
-  if (exps) h += sec(d.changed.experiments.length > 1 ? "Experiments" : "Experiment", `<ul class="rows nb-list">${exps}</ul>`);
-  if (ths) h += sec(d.changed.threads.length > 1 ? "Threads" : "Thread", `<ul class="rows nb-list">${ths}</ul>`);
-  const files = [d.changed.glossary && `the glossary, <span class="id">glossary.yaml</span>`, d.changed.settings && `the notebook's settings, <span class="id">notebook.yaml</span>`].filter(Boolean);
-  if (files.length) h += sec("Also", `<p>Changes ${and(files)}.</p>`);
-  h += sec("", `<p><a href="#threads">The whole notebook as it would be after this merges</a></p>`);
-  return `<div class="nb-page">${h}</div>`;
-}
-
-// Inside a draft, every link within the page stays inside that draft.
-const inDraft = h => CUR && !/^#pr-\d+(\/|$)/.test(h) && h !== "#drafts" ? `#pr-${CUR.pr}/${h.slice(1)}` : h;
-const keepInDraft = root => { if (CUR) root.querySelectorAll('a[href^="#"]').forEach(a => a.setAttribute("href", inDraft(a.getAttribute("href")))); };
 
 // ---------- routing: one hash per view, and a way back on every page ----------
-// On the Drafts page, a draft's views are addressed as #pr-<n>/<the notebook's own address>.
 function resolve(hash) {
   let id; try { id = decodeURIComponent(hash.replace(/^#/, "")); } catch (err) { id = ""; }  // a malformed address opens the home view
-  if (DRAFTS) {
-    const m = /^pr-(\d+)(?:\/(.*))?$/.exec(id), d = m && DRAFTS.find(x => String(x.pr) === m[1]);
-    if (!m) { pick(null); return { tab: null, html: viewDrafts }; }
-    if (!d) { pick(null); return { tab: null, html: () => `<div class="nb-page">${head(up("#drafts", "Drafts"), "Not a draft any more", `PR #${esc(m[1])} isn't open, or changes nothing in the notebook, as of ${stamp(DATA.built)}. If it merged, it's in the notebook.`)}</div>` }; }
-    pick(d);
-    if (!m[2] || d.errors.length) return { tab: null, html: () => viewDraft(d) };
-    id = m[2];
-  }
   id = id || "threads";
   if (id === "threads") return { tab: "threads", html: viewHome };
   if (id === "next") return { tab: "next", html: viewNext };
@@ -1452,11 +1396,7 @@ const KEY = "logan-details-open";
 function render() {
   const r = resolve(location.hash), view = document.getElementById("view");
   view.innerHTML = r.html();
-  keepInDraft(view);
-  const nav = document.querySelector(".tabs");
-  nav.hidden = !!DRAFTS && !CUR;
-  nav.querySelectorAll("a").forEach(a => {
-    a.setAttribute("href", inDraft("#" + a.dataset.tab));
+  document.querySelectorAll(".tabs a").forEach(a => {
     a.dataset.tab === r.tab ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
   });
   banner();
@@ -1492,30 +1432,21 @@ document.addEventListener("click", ev => {
 function banner() {
   const el = document.getElementById("nb-banner"), S = NB.source || {}, name = esc(NB.repo.split("/").pop());
   const from = S.commit ? `<span class="id">${name}@${esc(S.commit)}</span>${S.branch ? ` on branch <span class="id">${esc(S.branch)}</span>` : ", a detached checkout"}${S.dirty ? ", with uncommitted changes" : ""}` : "a folder that isn't a git checkout";
-  const text = CUR ? `<b class="warn">Unmerged draft</b> from ${prLink(CUR)}, built ${stamp(DATA.built)}${CUR.commit ? ` from commit <span class="id">${esc(CUR.commit)}</span>` : ""}. It isn't in the notebook until it merges. <a href="#drafts">All drafts</a>`
-    : !DRAFTS && !S.publish ? `<b class="warn">Preview</b>, not the published notebook: built ${stamp(NB.built)} from ${from}.` : "";
+  const text = S.publish ? "" : `<b class="warn">Preview</b>, not the published notebook: built ${stamp(NB.built)} from ${from}.`;
   el.innerHTML = text; el.hidden = !text;
   document.body.classList.toggle("nb-has-banner", !!text);
 }
 (() => {
-  if (DRAFTS) {
-    document.title = DATA.title;
-    const brand = document.querySelector(".brand"); brand.textContent = DATA.title; brand.setAttribute("href", "#drafts");
-    document.getElementById("nb-live").remove();
-    const nbLink = DATA.artifact ? ` The notebook itself, built from <code>main</code>, is <a href="${esc(DATA.artifact)}" target="_blank" rel="noopener">its own page</a>.` : "";
-    document.getElementById("nb-foot").innerHTML = `Built ${stamp(DATA.built)} from the open pull requests on GitHub.${nbLink} This page is generated from the research repo; change the repo, not the page.`;
-  } else {
-    use(DATA);
-    const run = runningExps(), live = document.getElementById("nb-live");
-    if (run.length === 1) live.innerHTML = `<a href="#${esc(run[0].id)}">1 experiment running, as of ${builtDay}</a>`;
-    else if (run.length) live.innerHTML = `<a href="#next">${run.length} experiments running, as of ${builtDay}</a>`;
-    else live.remove();
-    const S = NB.source || {}, name = esc(NB.repo.split("/").pop());
-    // A page built for publishing comes from a clean origin/main; anything else says it's a preview, in the banner too.
-    document.getElementById("nb-foot").innerHTML = S.publish
-      ? `Built ${stamp(NB.built)} from <span class="id">${name}@${esc(S.commit)}</span>, the main branch. This page is generated from the research repo; change the repo, not the page.`
-      : `<b class="warn">Preview</b>, not the published notebook. This page is generated from the research repo; change the repo, not the page.`;
-  }
+  use(DATA);
+  const run = runningExps(), live = document.getElementById("nb-live");
+  if (run.length === 1) live.innerHTML = `<a href="#${esc(run[0].id)}">1 experiment running, as of ${builtDay}</a>`;
+  else if (run.length) live.innerHTML = `<a href="#next">${run.length} experiments running, as of ${builtDay}</a>`;
+  else live.remove();
+  const S = NB.source || {}, name = esc(NB.repo.split("/").pop());
+  // A page built for publishing comes from a clean origin/main; anything else says it's a preview, in the banner too.
+  document.getElementById("nb-foot").innerHTML = S.publish
+    ? `Built ${stamp(NB.built)} from <span class="id">${name}@${esc(S.commit)}</span>, the main branch. This page is generated from the research repo; change the repo, not the page.`
+    : `<b class="warn">Preview</b>, not the published notebook. This page is generated from the research repo; change the repo, not the page.`;
   if (state().d == null) save({ d: 0, y: 0 });
   depth = state().d || 0;
   const r = render(), el = r.target && document.getElementById(r.target);
@@ -1530,19 +1461,12 @@ def main():
     ap.add_argument("-o", "--out", default="notebook.html", help="where to write the page (default notebook.html)")
     ap.add_argument("--publish", action="store_true",
                     help="build the page to publish: refuses unless the repo is a clean checkout of origin/main")
-    ap.add_argument("--drafts", metavar="PRS_JSON",
-                    help="build the Drafts page from the open pull requests listed in this JSON file")
     a = ap.parse_args()
-    if a.publish and a.drafts:
-        sys.exit("error: --publish and --drafts build different pages; use one")
     root = Path(a.repo).expanduser().resolve()
     if not root.is_dir():
         sys.exit(f"error: {root} isn't a folder")
     kit, where = find_kit()
-    if a.drafts:
-        page, p, data = build_drafts(root, kit, read_prs(a.drafts))
-    else:
-        page, p, data = build(root, kit, source(root, a.publish))
+    page, p, data = build(root, kit, source(root, a.publish))
     for w in p.warnings:
         print(f"warning: {w}", file=sys.stderr)
     for e in p.errors:
@@ -1550,13 +1474,6 @@ def main():
     if p.errors:
         sys.exit(f"{len(p.errors)} error(s); nothing written.")
     Path(a.out).write_text(page, encoding="utf-8")
-    if a.drafts:
-        ds = data["drafts"]
-        bad = [f"#{d['pr']}" for d in ds if d["errors"]]
-        print(f"Wrote {a.out}, the Drafts page: {len(ds)} pull request(s) that change the notebook"
-              f"{f' ({len(bad)} with errors, shown on the page: {", ".join(bad)})' if bad else ''}"
-              f"{f', and {data["other"]} that change nothing in it' if data['other'] else ''}. {len(page) // 1024} KB. Kit from {where}.")
-        return
     what = "to publish" if a.publish else "as a preview"
     print(f"Wrote {a.out} {what}: {len(data['threads'])} threads, {len(data['experiments'])} experiments, "
           f"{len(data['figs'])} figures, {len(page) // 1024} KB. Kit from {where}.")

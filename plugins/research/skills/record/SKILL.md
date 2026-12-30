@@ -1,28 +1,43 @@
 ---
 name: record
-description: Write up research in the notebook and publish it, covering what makes a useful record, the files that hold experiments and threads, and the published Notebook and Drafts pages. Use when writing up an experiment (planned, running or finished), when a result changes a thread, when starting a new research question, when redrawing a figure of existing results, after pushing to a pull request that changes the notebook's files, and after such a change reaches main.
+description: Write up research in the notebook and publish it, covering what makes a useful record, the files that hold experiments and threads, and the published notebook. Use when writing up an experiment (planned, running or finished), when the user accepts a result, when a result turns out to be wrong, when starting a new research question, when redrawing a figure of existing results, and after any change to the notebook's files reaches main.
 ---
 
 # Recording research
 
 The record is for the user, who may read it the day it's written or months later with the details forgotten. They want to understand a result quickly, decide what to do about it, and be able to check that the experiment tested what it was meant to.
 
-It's written as files in the research repo, and two web pages are built from them. The notebook shows what's on `main`, and Drafts shows each open pull request as the notebook would look once it merges, so that the user can review it first.
+It's written as files in the research repo, and the notebook, a web page, is built from what's on `main`. Results go there as soon as they're written up, and stay marked as not reviewed until the user accepts them.
 
 This page covers what to write. Two references cover the rest:
 
 - [references/format.md](references/format.md) gives the exact format of each file, and which fields to fill in at each stage. Read it before writing to the notebook's files.
-- [references/publishing.md](references/publishing.md) covers checking the files, pushing to `main` and publishing both pages. Read it before pushing or publishing.
+- [references/publishing.md](references/publishing.md) covers checking the files, pushing to `main` and publishing the notebook. Read it before pushing or publishing.
 
 ## What goes where
 
 Write each fact once, in the file that owns it. The build generates everything else.
 
-An experiment is the record of one run: why it was run, what was compared, the result, the method, the checks and the examples. It starts as the plan and is finished when the run ends. It can change with the user's feedback until its PR merges. After that, only its figures can be redrawn, and a dated line can be added when later work changes how it reads.
+An experiment is the record of one run: why it was run, what was compared, the result, the method, the checks and the examples. It starts as the plan and is finished when the run ends. It can change with the user's feedback until they accept it. After that, only its figures can be redrawn, and a dated line can be added when later work changes how it reads.
 
-A thread is one research question, and it's where the user decides what to believe and what to do next. It holds the current findings, what's next, and the history of how beliefs changed. Update it whenever a run changes any of those. If a result doesn't fit an existing thread, start one, with a title that asks a specific question and makes sense alone.
+A thread is one research question, and it's where the user decides what to believe and what to do next. It holds the current findings, what's next, and the history of how beliefs changed. Update Next whenever a run changes it. Findings and History change only when the user accepts a result. If a result doesn't fit an existing thread, start one, with a title that asks a specific question and makes sense alone.
 
 **Only a test can produce a finding.** Exploring produces leads, which stay in the thread's Next until a test confirms or rejects them.
+
+## Reviewed and unreviewed results
+
+A result is reviewed once the user has read it and is happy for later work to rely on it. **Only the user can decide that, by saying so in the conversation. Never record an acceptance they didn't give.** Asking for a follow-up, approving the next experiment or saying nothing isn't acceptance. If you can't tell which results they mean, ask.
+
+Until then, the changes the result would make to findings and History wait in the experiment's *If accepted* section, worded as they would appear in the thread. If it would change nothing, say so there. The build stops if a finding or a History line rests on an unreviewed result.
+
+When the user accepts a result:
+
+1. Take the last commit on `main` that changed the experiment's folder. If it's newer than what the user has seen, tell them what changed before going on.
+2. Put that commit and today's date in the experiment's `reviewed` field.
+3. Move what *If accepted* says into the thread as it's written, and delete the section.
+4. Push to `main` and publish.
+
+If an accepted result turns out to be wrong, add a dated `since` line to it straight away, put the changes you propose to the write-up, finding and History in a new *If accepted* section, and tell the user. The notebook then lists it for review again, and marks it wherever a finding rests on it. Once they accept the correction, commit the corrected write-up, name that commit in `reviewed` in a second commit along with the changes to the thread, and push both together. If `main` has moved, merge it and don't rebase, because a rebase changes the commit you named.
 
 ## What makes a good write-up
 
@@ -72,7 +87,7 @@ Next is your recommendation, best first. Each entry says what would answer the q
 
 Show each result in whichever form makes it clearest. The pages take their look from `style:functional-design`. If one of its charts fits, use that, and if none does, draw your own view following its principles.
 
-When the user wants a different view of a result already in the record, you can redraw its figure without a new experiment. A redraw changes only how existing numbers are shown, and the text only where it describes the figure. The result must still read the same, so keep every condition, baseline and error bar it depends on, and don't change a scale in a way that changes what the figure seems to say. If the user asks for something that would, tell them, and ask how they'd like it recorded. A figure that needs a number the record doesn't have is a new analysis, and the `experiment` skill applies.
+When the user wants a different view of a result already in the record, you can redraw its figure without a new experiment. A redraw changes only how existing numbers are shown, and any words about it go in the figure's own caption, because changing an accepted write-up needs another acceptance. The result must still read the same, so keep every condition, baseline and error bar it depends on, and don't change a scale in a way that changes what the figure seems to say. If the user asks for something that would, tell them, and ask how they'd like it recorded. The notebook marks a figure redrawn after the result was accepted, until the user accepts it again. A figure that needs a number the record doesn't have is a new analysis, and the `experiment` skill applies.
 
 ## Examples
 

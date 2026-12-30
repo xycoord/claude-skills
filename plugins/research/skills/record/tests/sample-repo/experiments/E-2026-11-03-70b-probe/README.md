@@ -11,6 +11,7 @@ commit: 2f8e6a4
 results: [runs/claude-70b-probe-1]
 cost_usd: 11.20
 rerun: uv run probes/probe.py -c configs/E-2026-11-03-70b-probe.yaml
+reviewed: { date: 2026-11-09, commit: b7c8d90 }
 ---
 
 ## Why we ran it
