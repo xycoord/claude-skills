@@ -38,12 +38,11 @@ The plan has to settle these before anything runs:
 
 Make choices on the development split and score the test split once, at the end. Keep items from one template or scenario on the same side of the split.
 
-For interpretability work, some mistakes are especially easy to make:
+For interpretability work:
 
-- A dataset's label says what a prompt was meant to produce, not what the model did. Confirm that the model shows the behaviour on these prompts, and how often.
-- A probe can pick up surface cues. Compare it with a control task or random directions, and try it out of distribution.
-- A direction can be decodable without being used. Before claiming the model uses something, intervene on it, compare with a random direction of the same norm, and check for damage to unrelated text.
-- Results can depend on which lens or kind of ablation you use, so name it.
+- A probe can pick up the topic or wording and not the behaviour. One of ours fired on ordinary text that mentioned deception. Test it on examples that share the surface features but not the behaviour, and check whether the model wrote the responses itself.
+- Before using a lens, read how it was fitted, and check that this allows the comparison you want. The J++ lens is fitted separately at each layer, so it can't be used to compare layers.
+- Before claiming the model uses a direction, intervene on it.
 
 ### Looking for a hypothesis
 
