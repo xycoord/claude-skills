@@ -141,9 +141,13 @@ of running it again. Its header lists every setting.
   (`list-gpu-types` with `AVAILABILITY`, or `get-capacity`). "No instances
   available" is capacity, not a bad request: try the next few suitable GPU
   types and data centres, since several tries are normal.
-- **CPU work** goes in the cloud session by default. A CPU pod
-  (`cpu: {id: cpu3c, vcpuCount: 2}`, $0.06/h) is for work that won't fit there
-  or needs to outlast it.
+- **CPU work** goes in the cloud session by default (about 4 cores, 15 GB of
+  memory and 60 GB of disk). A CPU pod is worth it when the work needs more
+  memory or disk than that, spreads well over many more cores, or will run
+  unattended for hours. Choose a size that's bigger than the session in the way
+  that matters: the smallest pods have less of everything. `list-cpu-types`
+  gives sizes and prices. If a GPU would do the work faster, compare the cost
+  of the whole run.
 - **Choosing a GPU.** The user wants compute to be cost-efficient, judged by
   the cost of the whole run and not the hourly price. They don't want an
   awkward implementation to save a little money, so pay somewhat more when it
