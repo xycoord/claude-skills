@@ -33,7 +33,7 @@ Some tools are blocked on purpose, including those for templates, changing or de
 
 ## Where to run the work
 
-CPU work goes in the cloud session by default. A CPU pod (`cpu: {id: cpu3c, vcpuCount: 2}`, $0.06 an hour) is for work that won't fit there or needs to outlast it.
+CPU work goes in the cloud session by default (about 4 cores, 15 GB of memory and 60 GB of disk). A CPU pod is worth it when the work needs more memory or disk than that, spreads well over many more cores, or will run unattended for hours. Choose a size that's bigger than the session in the way that matters: the smallest pods have less of everything. `list-cpu-types` gives sizes and prices. If a GPU would do the work faster, compare the cost of the whole run.
 
 The user wants compute to be cost-efficient, judged by the cost of the whole run and not the hourly price. They don't want an awkward implementation to save a little money, so pay somewhat more when it avoids splitting a model across cards, fighting library support or rewriting working code. Check live prices and stock before deciding. Newer cards can be good value but may have patchy library support: the RTX PRO 6000 has caused trouble with vLLM and SGLang, so try the exact model briefly before committing to a long run. Avoid MIG slices, which can't report their own memory.
 

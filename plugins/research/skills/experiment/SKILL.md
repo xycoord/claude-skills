@@ -23,7 +23,7 @@ Decide first whether you're testing a hypothesis, which starts with a prediction
 
 When the user has specified the experiment, follow the specification and ask before changing anything that matters. You can add a missing control as an extra arm if the cost allows, and say in the plan that you did.
 
-Run the smallest version that could change the user's mind, on the smallest model and dataset where the question still means something. Use the session if the computing should take no more than about ten minutes on CPU, not counting downloads, and it fits in memory. Otherwise use a pod, chosen as the `compute` skill describes.
+Run the smallest version that could change the user's mind, on the smallest model and dataset where the question still means something. The `compute` skill says when to use the session and when to use a pod.
 
 The plan covers the question and why it's worth asking now, the method, where it will run, how long it should take, and the estimated and worst-case cost. Give the revision of each model, tokenizer and dataset, because our own commit doesn't fix what gets downloaded.
 
@@ -95,7 +95,7 @@ The tiny run says nothing about the result. It shows that the code works, so che
 
 If the real run uses a different model or machine, confirm that you can download the model, and have the run begin with the same checks and stop itself if one fails.
 
-Then use the tiny run to estimate the real run's time and peak memory. A time only carries over to the same model and machine. If the code is slow, profile it and speed up only what takes most of the time, which is usually work that could be batched across seeds and conditions, or data moved off the GPU inside loops. If a session run would still take more than about ten minutes to compute, make it smaller or move it to a pod. If you need to find out how many steps training takes, use a separate short run of the slowest condition, so that the tiny run stays tiny.
+Then use the tiny run to estimate the real run's time and peak memory. A time only carries over to the same model and machine. If the code is slow, profile it and speed up only what takes most of the time, which is usually work that could be batched across seeds and conditions, or data moved off the GPU inside loops. If a session run would still take more than about ten minutes to compute, make it smaller if the question allows, or move it to a GPU if that would be much faster. Otherwise, let it run in the session. If you need to find out how many steps training takes, use a separate short run of the slowest condition, so that the tiny run stays tiny.
 
 ## 7. Check the implementation
 
