@@ -29,7 +29,8 @@ what hasn't been reviewed or has changed since, and stops if a current
 finding rests on such a result or a History line on one never accepted. A
 redrawn figure is only marked.
 
-The kit (base.css, base.js, charts.js, interp.js) is found in this order:
+The views of model internals (interp.css, interp.js) come from this skill's own
+references/ folder. The kit (base.css, base.js, charts.js) is found in this order:
   1. the folder named by the FD_KIT environment variable;
   2. the style plugin beside this one in the same checkout or plugin install,
      at ../../../style/skills/functional-design/references from the record
@@ -58,7 +59,8 @@ from pathlib import Path
 import markdown
 import yaml
 
-KIT_FILES = ["base.css", "base.js", "charts.js", "interp.js"]
+KIT_FILES = ["base.css", "base.js", "charts.js"]
+INTERP_FILES = ["interp.css", "interp.js"]
 KIT_URL = "https://raw.githubusercontent.com/xycoord/claude-skills/main/plugins/style/skills/functional-design/references/{}"
 # Each view and the options it can't draw without: (key, type).
 VIEWS = {
@@ -863,6 +865,11 @@ def search_text(e, threads):
 
 # ---------- the kit ----------
 
+def own_views():
+    d = Path(__file__).resolve().parents[1] / "references"
+    return {f: (d / f).read_text(encoding="utf-8") for f in INTERP_FILES}
+
+
 def find_kit():
     def ok(d):
         return d and all((d / f).is_file() for f in KIT_FILES)
@@ -975,7 +982,7 @@ def collect(root: Path, src):
 def page_html(kit, data, custom):
     # Every < in the data is written as <, so nothing in a file can end the script tag or open a comment in it.
     blob = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
-    parts = {"TITLE": html.escape(data["title"]), "COMMIT": html.escape((data["source"].get("commit") or "") if data["source"].get("publish") else ""), "BASECSS": kit["base.css"], "CSS": CSS, "DATA": blob,
+    parts = {"TITLE": html.escape(data["title"]), "COMMIT": html.escape((data["source"].get("commit") or "") if data["source"].get("publish") else ""), "BASECSS": kit["base.css"], "INTERPCSS": kit["interp.css"], "CSS": CSS, "DATA": blob,
              "BASEJS": kit["base.js"], "CHARTSJS": kit["charts.js"], "INTERPJS": kit["interp.js"], "JS": JS}
     # One pass over the template, so a placeholder's name inside the data or the kit is never replaced.
     parts["CUSTOM"] = custom
@@ -997,6 +1004,7 @@ PAGE = """<title>%TITLE%</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&text=0123456789-&display=swap">
 <style>
 %BASECSS%
+%INTERPCSS%
 /* ---------- the notebook's own additions ---------- */
 %CSS%
 </style>
@@ -1466,7 +1474,7 @@ def main():
     if not root.is_dir():
         sys.exit(f"error: {root} isn't a folder")
     kit, where = find_kit()
-    page, p, data = build(root, kit, source(root, a.publish))
+    page, p, data = build(root, {**kit, **own_views()}, source(root, a.publish))
     for w in p.warnings:
         print(f"warning: {w}", file=sys.stderr)
     for e in p.errors:

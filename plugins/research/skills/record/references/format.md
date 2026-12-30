@@ -146,7 +146,7 @@ Prose fields in the front matter and the write-up are Markdown.
 
 ## experiments/<id>/figs/<name>.json
 
-A figure is the arguments of one call into the design kit (`style:functional-design`: charts.js and interp.js), plus a title and caption, or a custom view when no kit view fits. It's placed in the write-up by a line of its own, `::fig <name>`.
+A figure is the arguments of one call into charts.js from `style:functional-design` or this skill's `interp.js`, plus a title and caption, or a custom view when no kit view fits. It's placed in the write-up by a line of its own, `::fig <name>`.
 
 ```json
 { "view": "dotChart", "title": "Macro-F1 by readout", "caption": "Each dot is the mean of 3 seeds on the 1,180 responses in the harm-pressure v2 test set, and the bar shows their range.",
@@ -155,7 +155,7 @@ A figure is the arguments of one call into the design kit (`style:functional-des
                "refs": [{"label": "Shuffled labels", "v": 0.50, "lo": 0.49, "hi": 0.51}] } }
 ```
 
-- `view` is one of the kit's functions: `dotChart`, `lineChart`, `barChart`, `distChart`, `tokenText`, `topExamples`, `heatmap`, `lensExplorer`, `logitLens`, `graph`. Their comments in charts.js and interp.js say what `options` each takes.
+- `view` is one of the kit's functions: `dotChart`, `lineChart`, `barChart` or `distChart` from charts.js, or `tokenText`, `topExamples`, `heatmap`, `lensExplorer`, `logitLens` or `graph` from interp.js. The comments in each file say what `options` they take.
 - JSON can't hold a function, so a chart's number format is given as `digits` (decimal places), `percent: true` (shows 0.17 as 17%), `prefix` or `suffix`, and a heatmap's `mask` as `"causal"` (hides cells above the diagonal).
 - A figure with `"bleed": true` uses the full page width.
 - A table is `{ "view": "table", "head": [...], "rows": [[...]], "numeric": [false, true, ...] }`. Numeric columns are right-aligned and keep their decimal places; `digits` fixes them. Cells that are strings may use inline Markdown, such as `**0.79**`.

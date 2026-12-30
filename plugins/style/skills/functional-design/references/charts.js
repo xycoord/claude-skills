@@ -5,7 +5,7 @@
 // c: "crit" / "warn" / "good" is a status. Reference rows and lines are always grey.
 //
 //   dotChart(el, { metric, from, to, rows, refs, lines, fmt, keepOrder }) a few values with their ranges
-//   lineChart(el, { metric, xLabel, x, series, lines, from, to, fmt }) trends over time, layer, …
+//   lineChart(el, { metric, xLabel, x, series, lines, from, to, fmt }) trends over time, size, …
 //   barChart(el, { metric, cats, parts, lines, fmt })                 totals and what they're made of
 //   distChart(el, { metric, bins, upper, lower, threshold })          a score distribution per class
 
@@ -26,7 +26,7 @@ const FD = (() => {
 // Rows are sorted best first, unless keepOrder is set: use it when several charts sit side by side, so each
 // compared thing stays in the same row of every chart.
 // rows: [{ label, v, lo, hi, c }], refs: the same shape, drawn hollow and grey under a "References" heading,
-// each labelled with what it is ("Skyline: probe trained on this set", "Shuffled labels"), lines: [{ v, label }] dashed vertical references such as chance.
+// each labelled with what it is ("Last year", "The free option"), lines: [{ v, label }] dashed vertical references such as a budget.
 function dotChart(el, o) {
   const f = o.fmt || (v => v.toFixed(2));
   FD.draw(el, slotW => {

@@ -26,7 +26,7 @@ PROBE = r"""
   const pageBg = rgb(getComputedStyle(document.body).backgroundColor).slice(0, 3).join();
   const isCode = el => !!el.closest("code, pre, kbd, samp, .id, .tok");
   const control = el => el.matches("input, select, textarea, button, #tip, #tip *");
-  const inViz = el => !!el.closest("[data-viz]");  // views whose colour encodes values (interp.js) may tint backgrounds
+  const inViz = el => !!el.closest("[data-viz]");  // views whose colour encodes values may tint backgrounds
   const emoji = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
   const cards = {};
   for (const el of document.body.querySelectorAll("*")) {
