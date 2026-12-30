@@ -1,4 +1,5 @@
-// Logan's functional-design views for model internals. Paste after base.js and charts.js (it uses FD from charts.js).
+// Views of model internals, in the functional-design style. Paste after functional-design's base.js and charts.js
+// (it uses FD from charts.js), with interp.css after base.css.
 // These views use colour to encode values, so each sits in a container marked data-viz, which the check
 // script exempts from its rules against tinted backgrounds. Encodings follow one rule:
 //   a signed value (for or against something) uses --div-neg / --div-pos with neutral at zero;
