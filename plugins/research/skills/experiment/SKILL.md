@@ -25,7 +25,7 @@ When the user has specified the experiment, follow the specification and ask bef
 
 Run the smallest version that could change the user's mind, on the smallest model and dataset where the question still means something. The `compute` skill says when to use the session and when to use a pod.
 
-If the plan builds on a result the user hasn't accepted yet, say so in it. The plan covers the question and why it's worth asking now, the method, where it will run, how long it should take, and the estimated and worst-case cost. Give the revision of each model, tokenizer and dataset, because our own commit doesn't fix what gets downloaded.
+If the plan builds on a result the user hasn't accepted yet, say so in it. The plan covers the question and why it's worth asking now, the method, where it will run, how long it should take, and the estimated and worst-case cost. Give the revision of each model, tokenizer and dataset, because our own commit doesn't fix what gets downloaded. Define each method and measure exactly, including which items count, how they're weighted and how layers are numbered. The code is reviewed against the plan, so a mistake in something the plan doesn't define can pass unnoticed.
 
 ### Testing a hypothesis
 
@@ -71,7 +71,7 @@ Give the reviewers the plan and what they need to understand it, but not your ow
 
 **Push the plan to `main` before any code runs on the experiment's data.** The time of that commit is the evidence that the prediction came first.
 
-**The prediction and the decision rule are frozen as soon as anything has run on the experiment's data, including the tiny run.** Until then you can amend the whole plan. Between the tiny run and the real one you can still change the run's cost, timing and size, as long as the prediction and decision rule still apply as written, and correct a check that failed because it was badly written and not because the code was wrong. Record each amendment on `main`. After the real run, the write-up says where the run departed from the plan.
+**The prediction and the decision rule are frozen as soon as anything has run on the experiment's data, including the tiny run.** Until then you can amend the whole plan. Between the tiny run and the real one you can still change the run's cost, timing and size, as long as the prediction and decision rule still apply as written, spell out a choice the plan left open, and correct a check that failed because it was badly written and not because the code was wrong. Record each amendment on `main`. After the real run, the write-up says where the run departed from the plan.
 
 For a big experiment, send the user a link to the plan, with what the reviews changed, so that they can object to the method early. Carry on without waiting for a reply.
 
@@ -81,30 +81,40 @@ Give each experiment its own branch, `claude/<experiment-id>`, taken from `main`
 
 Keep the launch log in the write-up on the branch, under *Launch log*. It lists every run: its id, where it ran, its worst-case cost, how it ended and what it cost.
 
-## 6. Try it on a tiny run
+## 6. Prepare the real inputs, then try a tiny run
 
-Before the real run, prove the code on a version that takes about a minute, in the session where possible, and still exercises every code path, arm and control. Use training or development examples, or made-up ones. **Never use the test split or an exploration's held-out portion.**
+**Prepare every real input first, without the model.** Run all the pre-processing, tokenising included, over everything the real run will use. It's cheap on a CPU, and it finds the odd items that would otherwise crash the run or quietly go missing. Count the items in and out of each step, account for any that are dropped or cut short, and note the longest. You can include the test split or a held-out portion, as long as you look only at counts, lengths and errors.
 
-The tiny run says nothing about the result. It shows that the code works, so check that:
+If the real run is on another machine and the prepared data is too big to upload, save a summary of it (counts, lengths and a checksum). Have the run rebuild the data from the same commit, while the model downloads if possible, and stop if its summary differs.
+
+Then prove the code on a version that takes about a minute, in the session where possible, and still exercises every code path, arm and control. Use training or development examples, or made-up ones. **Never run a model or a measure on the test split or an exploration's held-out portion here.** The tiny run says nothing about the result. It shows that the code works, so check that:
 
 - it writes every file it should;
 - a case with a known answer gets that answer;
 - 10 to 20 raw items look right when you read them yourself;
 - for activations, the token positions and chat template are right with the real model's tokenizer, attaching the hooks doesn't change the model's outputs, and the lens at the final layer reproduces the model's own output.
 
-If the real run uses a different model or machine, confirm that you can download the model, and have the run begin with the same checks and stop itself if one fails.
+If the real run uses a different model or machine, confirm that you can download the model, and have the run begin with the same checks and stop itself if one fails. That saves a separate pod for testing.
 
-Then use the tiny run to estimate the real run's time and peak memory. A time only carries over to the same model and machine. If the code is slow, profile it and speed up only what takes most of the time, which is usually work that could be batched across seeds and conditions, or data moved off the GPU inside loops. If a session run would still take more than about ten minutes to compute, make it smaller if the question allows, or move it to a GPU if that would be much faster. Otherwise, let it run in the session. If you need to find out how many steps training takes, use a separate short run of the slowest condition, so that the tiny run stays tiny.
+On the real machine, start with a batch as long as the longest real inputs, at the real batch size, because that's where memory runs out.
+
+### Estimate the whole run
+
+Estimate the real run's time, and its peak memory and disk. A time only carries over to the same model and machine. Runs often die late because something builds up, so count what each item, condition and model leaves behind, model downloads included. Free each model before loading the next, delete its files if disk is tight, and write results out instead of holding them. Have a long run log its memory and disk after each condition, and stop cleanly if the next one won't fit.
+
+If the code is slow, profile it and speed up only what takes most of the time, which is usually work that could be batched across seeds and conditions, or data moved off the GPU inside loops. If a session run would still take more than about ten minutes to compute, make it smaller if the question allows, or move it to a GPU if that would be much faster. Otherwise, let it run in the session. If you need to find out how many steps training takes, use a separate short run of the slowest condition, so that the tiny run stays tiny.
 
 ## 7. Check the implementation
 
-The tiny run shows that the code works, not that it does what the plan says. Before the real run, read the code against the plan, one arm and one measure at a time, and look at the exact inputs the real model will receive.
+The tiny run shows that the code works, not that it does what the plan says. Before the real run:
 
-A check only counts if it would fail when the code is wrong. If you aren't sure that one would, put a likely mistake in on purpose and see whether it's caught.
+1. **Test each new method and measure on its own,** against a trusted library or a case worked out by hand. The whole pipeline can get a known answer while one part of it is wrong.
+2. **Read the code against the plan,** one arm and one measure at a time, and look at the exact inputs the real model will receive.
+3. **Run `/code-review` on the branch** if any of its code is new or has changed since its last review (`/code-review medium --include-nits`). The repo's `REVIEW.md` tells it to compare the code with the plan and to list choices the plan leaves open. Settle those, and add them to the plan. For a big experiment, use `high`, and also give the plan and the code to another model family, and ask where the two differ and what could make the result wrong.
 
-For a big experiment, have the code reviewed in the same way as the plan, by a fresh Claude and another model family. Give them the plan and the code, and ask where the two differ and what could make the result wrong.
+A check only counts if it would fail when the code is wrong. If you aren't sure that one would, put a likely mistake in on purpose and see whether it's caught. List the checks in the write-up, with what each one compared and what mistake it would catch.
 
-If the code changes after this, repeat the checks that the change could affect. Then commit the code and its config (`configs/<experiment-id>.yaml`) and push them to the experiment's branch.
+Check what the reviewers say before acting on it. If the code changes, repeat the checks that the change could affect. Then commit the code and its config (`configs/<experiment-id>.yaml`) and push them to the experiment's branch.
 
 ## 8. Ask before creating a pod
 
