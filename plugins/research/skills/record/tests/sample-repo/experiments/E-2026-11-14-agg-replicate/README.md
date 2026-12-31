@@ -6,7 +6,7 @@ status: done
 date: 2026-11-14
 short: the convincing-game run
 question: Does the last-token advantage hold on convincing-game lies?
-answer: Yes, with a smaller gap. Macro-F1 0.71 (0.69–0.73) for last-token vs 0.59 (0.57–0.61) for mean-pool. 3 seeds.
+answer: Last-token beats mean-pool again, by less. Macro-F1 is 0.71 (0.69–0.73) for last-token vs 0.59 (0.57–0.61) for mean-pool. 3 seeds.
 prediction:
   text: Last-token beats mean-pool by at least 0.05 macro-F1 on convincing-game.
   written: 2026-11-13

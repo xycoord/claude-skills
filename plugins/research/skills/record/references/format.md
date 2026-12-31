@@ -28,7 +28,7 @@ Folders and files whose names start with `.` or `_`, and a `README.md` in `threa
 
   ```yaml
   answer: >-
-    No. The probe barely separates sandbagging from honest answers, with an
+    The probe barely separates sandbagging from honest answers, with an
     AUROC of 0.54 where chance is 0.50, vs 0.93 on held-out instructed lies.
     All 3 seeds agree.
   ```
@@ -96,13 +96,13 @@ started: 2026-11-12                               # optional: when it started ru
 short: the readout sweep                          # one short name, used in every sentence that mentions it
 question: Does reading the probe at the last token beat pooling on harm-pressure lies?
 answer: >-
-  Yes. Reading the last token gives a macro-F1 of 0.79 (0.77 to 0.81 over 3
+  Reading the last token beats pooling, with a macro-F1 of 0.79 (0.77 to 0.81 over 3
   seeds) vs 0.58 (0.55 to 0.61) for mean-pool.
                                                   # explore mode: what was seen, in a sentence or two
 prediction:                                       # test mode only, written before the run
   text: Last-token beats mean-pool by at least 0.05 macro-F1.
   written: 2026-11-11
-  held: true                                      # after the run: true | false | partly (left out for No answer)
+  held: true                                      # after the run: true | false | partly (left out if the run couldn't tell)
   how: last-token beat mean-pool by 0.21 macro-F1
 commit: a1b2c3d
 pr: 12                                            # ai-research PR that received the job reports, optional
@@ -123,7 +123,7 @@ Sections:
 - Explore mode: `## Why we looked`, `## The data`, `## Patterns`, `## Looked at and found nothing`, `## Method`.
 - Either mode, after those: `## If accepted`, with the changes the result would make to findings and History, until the user accepts it (or a proposed correction, if they already have), and `## Launch log`, a table of every run with its id, where it ran, its worst-case cost, how it ended and what it cost.
 
-Any section may be missing. The opening (the answer, or what was seen) comes from the front matter, not a section. `###` headings inside a section are fine, for example one per pattern. The notebook adds the rest of the page itself: Since then (the `since` lines plus later changes of belief from the thread's History), the prediction under Why we ran it, the findings that cite the run, and for exploration the Leads whose `from` names it.
+Any section may be missing. The opening (the answer, or what was seen) comes from the front matter, not a section. `###` headings inside a section are fine, for example one per pattern. If a run holds several experiments, the plan gives each a `###` under What was compared, and the write-up moves it to Result, with its own method. The notebook adds the rest of the page itself: Since then (the `since` lines plus later changes of belief from the thread's History), the prediction under Why we ran it, the findings that cite the run, and for exploration the Leads whose `from` names it.
 
 `since` is for changes the thread's History doesn't already say, because History lines that bear on a run reach its page by themselves.
 
@@ -131,7 +131,7 @@ Any section may be missing. The opening (the answer, or what was seen) comes fro
 
 - Planned: everything known before the run, with `status: planned`. Leave out `answer`, `held`, `how`, `commit`, `results` and `cost_usd`. In the thread, add `experiment: <id>` to the experiment's Next entry, adding the entry if there isn't one, and keep it `state: open`. A new thread begins with only `id`, `title` and `next`. Add any new term to the glossary. An amendment before the real run is a dated line in `amended`, with the plan edited to match.
 - Running, for a run of more than about ten minutes: `status: running` and `started`, with `pr` if there is one, and `state: running` on the Next entry. A shorter run stays planned until it's written up.
-- Done: `status: done`, `answer`, `commit` (the one that ran), `results`, `cost_usd` (the total from the launch log) and `rerun`. A test's answer opens with Yes, No, Partly or No answer, the last for a run that couldn't tell. `held` says whether the prediction held, and `how` explains it. For No answer, leave `held` out and say why in `how`. Check that `prediction.text` and `written` still match the plan's commit on `main`. Put changes to findings and History under *If accepted*. In the thread, remove the experiment's Next entry if the result answers it or reopen it without the experiment if it doesn't, and add what should come next. A lead from an exploration has `lead: true` and `from: <id>`.
+- Done: `status: done`, `answer`, `commit` (the one that ran), `results`, `cost_usd` (the total from the launch log) and `rerun`. `answer` states what was found, without opening on Yes, No or Partly. `held` says whether the prediction held, and `how` explains it. If the run couldn't tell, say so in `answer`, leave `held` out and say why in `how`. Check that `prediction.text` and `written` still match the plan's commit on `main`. Put changes to findings and History under *If accepted*. In the thread, remove the experiment's Next entry if the result answers it or reopen it without the experiment if it doesn't, and add what should come next. A lead from an exploration has `lead: true` and `from: <id>`.
 - Accepted: `reviewed`, with *If accepted* moved into the thread. The build compares the experiment with that commit, leaving out `since`, `reviewed` and *If accepted*. If the figures have changed, it marks them. If anything else has, it marks the result, and stops if a current finding rests on it.
 - Abandoned before anything was launched: `status: abandoned` and a one-line `answer` saying why, pushed to `main`, with the experiment taken off its Next entry. If anything was launched, write it up like any other experiment.
 
@@ -142,7 +142,6 @@ Prose fields in the front matter and the write-up are Markdown.
 - Raw HTML is shown as text, exactly as written, so quoted model output such as `<think>` or `<s>` stays visible and nothing in a file can run on the page.
 - Links to other pages are hash links: `[the readout sweep](#E-2026-11-12-agg-sweep)`, `#F-<id>` for a finding, `#Q-<id>` for a next step, `#t-<thread-id>` for a thread. The build fails on a link to anything that doesn't exist.
 - Tokens go in backticks with their leading space kept, as `` ` Austin` ``. A code span that starts or ends with a space is set as a token; any other code span is set as code.
-- A test's answer that opens with Yes, No, Partly or No answer, followed by a full stop, comma or colon, has that verdict set in bold.
 
 ## experiments/<id>/figs/<name>.json
 

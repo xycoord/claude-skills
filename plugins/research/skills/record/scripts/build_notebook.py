@@ -95,7 +95,7 @@ EXP_ID = re.compile(r"^E-(\d{4}-\d{2}-\d{2})-[a-z0-9]+(?:-[a-z0-9]+)*$")
 F_ID = re.compile(r"^F-[a-z0-9]+(?:-[a-z0-9]+)*$")
 Q_ID = re.compile(r"^Q-[a-z0-9]+(?:-[a-z0-9]+)*$")
 COMMIT = re.compile(r"^[0-9a-f]{7,40}$")
-VERDICT = re.compile(r"^(Yes|No answer yet|No answer|Not yet|No|Partly)([.,:])")
+BARE_VERDICT = re.compile(r"^\W*(Yes|No answer|No|Partly)\b\W*[.,:]")
 QUOTE_HINT = "Quote it, or write it as a block scalar (>-), because YAML reads some plain words as other types."
 
 # Prose fields, which must be text. YAML turns an unquoted No into false and cuts a value at " #".
@@ -324,11 +324,6 @@ class Markdown:
 
 def strip_tags(s):
     return html.unescape(re.sub(r"<[^>]+>", " ", s or ""))
-
-
-def verdict(s):
-    """Bolds the one-word verdict that opens a test's answer, so a reader can stop there."""
-    return VERDICT.sub(r"<b>\1\2</b>", s) if s else s
 
 
 def change_line(s):
@@ -631,6 +626,8 @@ def load(root: Path, p: Problems):
                     p.error(readme, f"::fig {name} has no file figs/{name}.json")
             found[label] = out
         e["review"] = review_state(root, d, e, reviewed_text(fm, body), p, c, can_compare)
+        if e["review"] == "unreviewed" and BARE_VERDICT.match(str(e.get("answer") or "")):  # accepted wording can't change without another acceptance
+            p.warn(readme, "has an answer that opens with a verdict; say what was found instead")
         if e["review"] == "unreviewed" and IF_ACCEPTED not in found:
             p.warn(readme, f"is unreviewed but has no ## {IF_ACCEPTED} section saying what accepting it would change")
         if e["review"] == "reviewed" and IF_ACCEPTED in found:
@@ -773,8 +770,6 @@ def load(root: Path, p: Problems):
         e["_plain"] = " ".join(str(e.get(k) or "") for k in ("id", "short", "question", "answer"))
         e["question"] = md.inline(e.get("question"), path)
         e["answer"] = md.inline(e.get("answer"), path)
-        if e.get("mode") == "test":
-            e["answer"] = verdict(e["answer"])
         if isinstance(e.get("prediction"), dict):
             pr = e["prediction"]
             pr["text"] = md.inline(pr.get("text"), path)

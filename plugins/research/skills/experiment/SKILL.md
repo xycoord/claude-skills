@@ -32,7 +32,7 @@ If the plan builds on a result the user hasn't accepted yet, say so in it. The p
 The plan has to settle these before anything runs:
 
 - What you predict, stated so that it can clearly fail.
-- The rule that turns the main metric into an answer, allowing for noise, and the smallest difference the run could detect.
+- The rule that turns the main metric into a conclusion, allowing for noise, and the smallest difference the run could detect. Write each outcome, including "can't tell", as what we would then believe, not as Yes, No or Partly.
 - What the result will be compared with: doing nothing, something trivial, the best reachable score, and the established method if there is one. If the pipeline or model is new, include an arm that reproduces a known number.
 - The strongest alternative explanation of the result you expect, and the check that would expose it.
 
