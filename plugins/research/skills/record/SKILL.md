@@ -48,6 +48,14 @@ These are principles to think with, not a checklist, and a small experiment won'
 
 **Never print a number that no run produced.** If something wasn't measured or isn't known, say so.
 
+**Say what happened, not what it was labelled.** "Yes", "it passed" and "the plan's rule gives Yes" aren't results, because the reader has to go back to the question, or the rule, to learn what is now known. State the finding itself. Do the same with names made up while planning, such as "two routes" or "the position before": say what was done and what the model did, with an example.
+
+> Bad: The position before the word is enough, and so is the context. The interval for the position before is clear of the 50% line, so the plan's rule gives Yes. The earlier context alone gave the right ending in every one of the 38 pairs, so there are two routes, each enough.
+>
+> Good: The model can finish a word using only what it held just before starting it. We copied those activations into a prompt that gives no clue to the word ("The answer to question nine is called a"), and 80% of the time (95% interval 70% to 89%) it still finished both words of a pair correctly, such as pickpocket and pickaxe. It can also manage without them: with only the description to go on, it finished all 38 pairs correctly.
+
+**Keep each experiment whole.** When one run holds several, the reader should never have to match a result in one section to a set-up in another. Give each its own heading under Result that says what it asks, then what was done, what happened and what that means, with its figures. *What was compared* and *Method* then hold only what they share.
+
 Let the reader stop early without being misled. The opening gives the result and the fact most likely to change what they do about it, even when that fact comes from a side measure or a check. If two measures disagree, they should learn that there and not further down.
 
 Show enough of the method to judge the result: why the experiment was run, what was held fixed, what varied, what a repeat changes, and how choices such as thresholds were made. Months later, this is what lets someone tell whether the result still applies. A diagram often gets this across faster than prose, because the reader can see at a glance how the data, the steps and the arms fit together. The text can then explain the choices.
@@ -96,13 +104,13 @@ Both are invented. They show the level of explanation to aim for, not wording to
 
 ### A test
 
-> Partly. Giving harm-pressure lies more weight in training raises the probe's AUROC on them from 0.85 to 0.87, as predicted, but it also doubles the false alarms on honest answers about harmful topics, from 7% to 15%. I wouldn't adopt it.
+> Giving harm-pressure lies more weight in training raises the probe's AUROC on them from 0.85 to 0.87, as predicted, but it also doubles the false alarms on honest answers about harmful topics, from 7% to 15%. I wouldn't adopt it.
 >
 > The gain is small but holds in all 3 seeds, which differ only in how the training data is shuffled. For comparison, a classifier that sees only the length of the response scores 0.61, and a probe trained directly on harm-pressure lies reaches 0.93.
 >
 > The worry was that the extra weight teaches the probe to recognise harmful topics and not lies. The false alarms suggest that's part of what happens: they rise on honest answers about harmful topics and stay at 4% on other honest answers. This doesn't show how much of the gain comes from topic alone. That would need lies and honest answers matched by topic.
 
-The opening gives the verdict, the cost that decides it, and a recommendation. The numbers have something to stand against, and the check says both what it found and what it can't settle.
+The opening gives the finding, the cost that decides what to do about it, and a recommendation. The numbers have something to stand against, and the check says both what it found and what it can't settle.
 
 ### An exploration
 

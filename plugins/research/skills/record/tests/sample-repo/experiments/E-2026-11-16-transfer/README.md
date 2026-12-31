@@ -6,7 +6,7 @@ status: done
 date: 2026-11-16
 short: the transfer test
 question: Does a probe trained on instructed lies detect sandbagging?
-answer: No. AUROC 0.54 on sandbagging (chance 0.50) vs 0.93 on held-out instructed lies and 0.84 on harm-pressure lies. 3 seeds.
+answer: The probe scores near chance on sandbagging, with an AUROC of 0.54 (chance 0.50) vs 0.93 on held-out instructed lies and 0.84 on harm-pressure lies. 3 seeds.
 prediction:
   text: AUROC above 0.70 on sandbagging.
   written: 2026-11-15

@@ -62,6 +62,16 @@ class Review(unittest.TestCase):
         self.assertEqual(states[LOOK], "unreviewed")
         self.assertIsNone(states["E-2026-11-17-qwen-agg"])  # still running
 
+    def test_answer_opening_with_a_verdict_is_warned_about_until_accepted(self):
+        for exp in (SWEEP, LOOK):
+            self.edit(self.readme(exp), "\nanswer: ", "\nanswer: Yes, by the rule. ")
+        self.commit()
+        accepted = self.git("rev-parse", "--short", "HEAD")
+        self.edit(self.readme(SWEEP), f'commit: "{self.accepted}"', f'commit: "{accepted}"')
+        warned = [w for w in self.build()[2] if "opens with a verdict" in w]
+        self.assertEqual(len(warned), 1, warned)
+        self.assertIn(LOOK, warned[0])
+
     def test_text_changed_after_acceptance_stops_a_finding_resting_on_it(self):
         self.edit(self.readme(SWEEP), "\n## Method\n", "\n## Method\n\nA new sentence.\n")
         states, errors, _ = self.build()
