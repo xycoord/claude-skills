@@ -32,7 +32,7 @@ If the plan builds on a result the user hasn't accepted yet, say so in it. The p
 The plan has to settle these before anything runs:
 
 - What you predict, stated so that it can clearly fail.
-- The rule that turns the main metric into a conclusion, allowing for noise, and the smallest difference the run could detect. Write each outcome as what we would then believe, including the one where the run can't tell, and not as Yes, No or Partly, because the write-up will repeat it.
+- The rule that turns the main metric into a conclusion, allowing for noise, and the smallest difference the run could detect. Write each outcome, including "can't tell", as what we would then believe, not as Yes, No or Partly.
 - What the result will be compared with: doing nothing, something trivial, the best reachable score, and the established method if there is one. If the pipeline or model is new, include an arm that reproduces a known number.
 - The strongest alternative explanation of the result you expect, and the check that would expose it.
 
@@ -138,7 +138,7 @@ If you do stop, fix the code, repeat the tiny run and the checks, go back throug
 
 ## 10. Settle the result
 
-The verdict is whatever the plan's decision rule gives, and the write-up states what that means and not the rule's label. If the rule now looks wrong, say so as a caveat and leave the verdict alone. If the run couldn't tell, that's the answer. A pattern the test wasn't designed to check is a lead for later, not a finding.
+The verdict is whatever the plan's decision rule gives. If the rule now looks wrong, say so as a caveat and leave the verdict alone. If the run couldn't tell, that's the answer. A pattern the test wasn't designed to check is a lead for later, not a finding.
 
 Write the result up, update the thread's Next, and put what the result would change in the thread's findings and History under *If accepted* in the write-up. Then merge the branch into `main` and publish the notebook, which marks the result as not reviewed. Do the same for an experiment that failed or stopped early, or someone is likely to run it again.
 

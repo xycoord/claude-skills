@@ -42,27 +42,27 @@ If an accepted result turns out to be wrong, add a dated `since` line to it stra
 
 ## What makes a good write-up
 
-The prose follows the style the user has set for your replies, and beyond that how it reads is your judgement. A write-up differs from a message in one way: it carries its own evidence. It explains the method, the terms and the checks without waiting to be asked, because the reader may have nothing else to go on.
+The prose follows the style the user has set for your replies, and beyond that how it reads is your judgement. A write-up differs from a message in one way: it carries its own evidence. It explains the method, the terms and the checks, because the reader may have nothing else to go on.
 
 These are principles to think with, not a checklist, and a small experiment won't need all of them.
 
 **Never print a number that no run produced.** If something wasn't measured or isn't known, say so.
 
-**Say what happened, not what it was labelled.** "Yes", "it passed" and "the plan's rule gives Yes" aren't results, because the reader has to go back to the question, or the rule, to learn what is now known. State the finding itself. Do the same with names made up while planning, such as "two routes" or "the position before": say what was done and what the model did, with an example.
+**State the finding, not a verdict or a label.** "Yes", "it passed" and "the plan's rule gives Yes" send the reader back to the question or the rule to work out what is now known. So do names coined while planning, such as "two routes". Say what was done and what the model did.
 
-> Bad: The position before the word is enough, and so is the context. The interval for the position before is clear of the 50% line, so the plan's rule gives Yes. The earlier context alone gave the right ending in every one of the 38 pairs, so there are two routes, each enough.
+> Bad: The interval for the position before is clear of the 50% line, so the plan's rule gives Yes. The earlier context alone gave the right ending in every one of the 38 pairs, so there are two routes, each enough.
 >
 > Good: The model can finish a word using only what it held just before starting it. We copied those activations into a prompt that gives no clue to the word ("The answer to question nine is called a"), and 80% of the time (95% interval 70% to 89%) it still finished both words of a pair correctly, such as pickpocket and pickaxe. It can also manage without them: with only the description to go on, it finished all 38 pairs correctly.
 
-**Keep each experiment whole.** When one run holds several, the reader should never have to match a result in one section to a set-up in another. Give each its own heading under Result that says what it asks, then what was done, what happened and what that means, with its figures. *What was compared* and *Method* then hold only what they share.
+**Keep each experiment whole.** When one run holds several, give each its own heading under Result, with what it asks, what was done, what happened, what that means and its figures together. *What was compared* and *Method* hold only what they share.
 
 Let the reader stop early without being misled. The opening gives the result and the fact most likely to change what they do about it, even when that fact comes from a side measure or a check. If two measures disagree, they should learn that there and not further down.
 
-Show enough of the method to judge the result: why the experiment was run, what was held fixed, what varied, what a repeat changes, and how choices such as thresholds were made. Months later, this is what lets someone tell whether the result still applies. A diagram often gets this across faster than prose, because the reader can see at a glance how the data, the steps and the arms fit together. The text can then explain the choices.
+Show enough of the method to judge the result: why the experiment was run, what was held fixed, what varied, what a repeat changes, and how choices such as thresholds were made. A diagram often shows how the data, steps and arms fit together faster than prose.
 
 Give the reader the evidence as well as your reading of it. Real examples, distributions and links to the raw outputs let them disagree with you. Say how the examples were chosen, and include ones that went wrong.
 
-Use the glossary's name for each thing, so that the reader never wonders whether two names mean the same. If a new name turns up, add it as a synonym so that search finds it.
+Use the glossary's name for each thing. If a new name turns up, add it as a synonym so that search finds it.
 
 ### When testing a hypothesis
 
@@ -110,7 +110,7 @@ Both are invented. They show the level of explanation to aim for, not wording to
 >
 > The worry was that the extra weight teaches the probe to recognise harmful topics and not lies. The false alarms suggest that's part of what happens: they rise on honest answers about harmful topics and stay at 4% on other honest answers. This doesn't show how much of the gain comes from topic alone. That would need lies and honest answers matched by topic.
 
-The opening gives the finding, the cost that decides what to do about it, and a recommendation. The numbers have something to stand against, and the check says both what it found and what it can't settle.
+The opening gives the finding, the cost that matters most, and a recommendation. The numbers have something to stand against, and the check says what it can't settle.
 
 ### An exploration
 
