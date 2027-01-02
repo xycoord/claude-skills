@@ -54,11 +54,11 @@ These are principles to think with, not a checklist, and a small experiment won'
 >
 > Good: The model can finish a word using only what it held just before starting it. We copied those activations into a prompt that gives no clue to the word ("The answer to question nine is called a"), and 80% of the time (95% interval 70% to 89%) it still finished both words of a pair correctly, such as pickpocket and pickaxe. It can also manage without them: with only the description to go on, it finished all 38 pairs correctly.
 
-**Keep each experiment whole.** When one run holds several, give each its own heading under Result, with what it asks, what was done, what happened, what that means and its figures together. *What was compared* and *Method* hold only what they share.
+**Give each part its own question and diagram.** Most runs test several things. Each gets a heading under Result, worded as the question it asks, with a diagram of what it tests, what happened, what that means and its figures together. The diagram shows what was changed and what was measured and, where that helps, what the possible answers would look like, labelled as an illustration. Draw it for the plan, so that the user can follow the design before it runs. *What was compared* and *Method* hold only what the parts share, and open with a diagram of it.
 
 Let the reader stop early without being misled. The opening gives the result and the fact most likely to change what they do about it, even when that fact comes from a side measure or a check. If two measures disagree, they should learn that there and not further down.
 
-Show enough of the method to judge the result: why the experiment was run, what was held fixed, what varied, what a repeat changes, and how choices such as thresholds were made. A diagram often shows how the data, steps and arms fit together faster than prose.
+Show enough of the method to judge the result: why the experiment was run, what was held fixed, what varied, what a repeat changes, and how choices such as thresholds were made.
 
 Give the reader the evidence as well as your reading of it. Real examples, distributions and links to the raw outputs let them disagree with you. Say how the examples were chosen, and include ones that went wrong.
 
